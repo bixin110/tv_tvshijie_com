@@ -12,6 +12,7 @@ import {
 
 } from '@/lib/douban-categories';
 import { mergeRecommendationPages, nextRecommendationOffset } from '@/lib/recommendation-pages';
+import { Featured } from './featured';
 import { DoubanCard } from './video-card';
 
 import { belongs, type Channel } from '@/lib/catalog';
@@ -44,7 +45,7 @@ function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean
     return list.length ? list : defaultCategories().filter(c => belongs(channel, c));
   }, [rawCategories, channel]);
   const [selected, setSelected] = useState('');
-  const { type, tag, id: activeId } = categories.find(c => c.id === selected) ?? categories[0];
+  const { type, tag, name: activeName, id: activeId } = categories.find(c => c.id === selected) ?? categories[0];
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const size = limited ? 8 : 24;
   const query = useInfiniteQuery({
@@ -85,11 +86,14 @@ function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean
       ) : items.length === 0 ? (
         <p className="text-center text-sm text-faint py-8">该分类暂无推荐内容</p>
       ) : (
+        <>
+        {!limited && <Featured key={activeId} items={items} label={activeName} onPick={onPick} />}
         <div data-recommendation-grid className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
           {(limited ? items.slice(0, 8) : items).map((item, index) => (
             <DoubanCard priority={!limited && index < 3} key={item.id} item={item} onClick={() => onPick(item.title)} />
           ))}
         </div>
+        </>
       )}
       {!limited && items.length > 0 && (
         <div ref={loadMoreRef} data-recommendation-more className="text-center text-sm text-muted py-6">

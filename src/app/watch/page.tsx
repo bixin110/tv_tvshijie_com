@@ -70,6 +70,12 @@ function WatchContent() {
   const indexParam = parseInt(searchParams.get('index') || '0', 10) || 0;
 
   const [reversed, setReversed] = useState(false);
+  const [automatic, setAutomatic] = useState(true);
+  const [autoTargets, setAutoTargets] = useState<Set<string>>();
+  const attempted = useRef(new Set<string>());
+  const transfer = useRef<{ key: string; seconds: number } | null>(null);
+  const lastPosition = useRef({ key: '', seconds: 0 });
+  const [speed, setSpeed] = useState<{ start?: number; rate?: string }>({});
   const [switchOpen, setSwitchOpen] = useState(false);
   const [skipPanelOpen, setSkipPanelOpen] = useState(false);
   // 播放器对外暴露的精确时间读取接口（「记录当前」用），随播放器卸载置空
@@ -136,6 +142,22 @@ function WatchContent() {
     return indexParam;
   }, [episodes, indexParam]);
 
+  useEffect(() => {
+    attempted.current.clear();
+    transfer.current = null;
+  }, [videoTitle, currentIndex]);
+
+  const requestFallback = useCallback(() => {
+    if (switchOpen || !automatic || !vodId || attempted.current.has(sourceKey)) return;
+    attempted.current.add(sourceKey);
+    setAutoTargets(attempted.current.size <= 2 ? new Set(attempted.current) : undefined);
+    setSwitchOpen(true);
+  }, [automatic, sourceKey, switchOpen, vodId]);
+
+  useEffect(() => {
+    if (verified && !currentUrl && (detailQuery.isError || detailQuery.isSuccess)) requestFallback();
+  }, [verified, currentUrl, detailQuery.isError, detailQuery.isSuccess, requestFallback]);
+
   // 跳过片段按剧名记忆：换集不变，换源到同名资源也能命中。
   // 标题缺失（直连链接）时退回 source:vodId，至少保证本源本片可用。
   const skipMarkFallback = `${sourceKey}:${vodId || currentUrl}`;
@@ -164,10 +186,17 @@ function WatchContent() {
 
   // 进度恢复优先级：URL position 参数 > IndexedDB 记录
   const getRestorePosition = useCallback(async () => {
+    const pending = transfer.current;
+    if (pending?.key === progressKeyOf(sourceKey, vodId, currentIndex) && pending.seconds > 1) {
+      transfer.current = null;
+      lastPosition.current = pending;
+      return pending.seconds;
+    }
     const urlPos = parseInt(searchParams.get('position') || '0', 10) || 0;
     if (urlPos > 0) return urlPos;
     if (!vodId) return 0;
     const entry = await db.progress.get(progressKeyOf(sourceKey, vodId, currentIndex));
+    if (entry) lastPosition.current = { key: progressKeyOf(sourceKey, vodId, currentIndex), seconds: entry.position };
     return entry?.position ?? 0;
   }, [searchParams, sourceKey, vodId, currentIndex]);
 
@@ -195,6 +224,9 @@ function WatchContent() {
   // 播放中与暂停时的进度落盘逻辑一致，共用同一回调
   const handleProgress = useCallback(
     (position: number, duration: number) => {
+      if (position > 1 && Number.isFinite(position)) {
+        lastPosition.current = { key: progressKeyOf(sourceKey, vodId, currentIndex), seconds: position };
+      }
       if (vodId) {
         saveProgress(sourceKey, vodId, currentIndex, position, duration).catch(() => {});
         updateHistoryProgress(sourceKey, vodId || currentUrl, position, duration).catch(() => {});
@@ -332,6 +364,8 @@ function WatchContent() {
             <div ref={playerFrameRef} className="aspect-video bg-black sm:rounded-lg overflow-hidden -mx-4 sm:mx-0">
               {currentUrl ? (
                 <PlayerShell
+                  onRequestSwitchSource={requestFallback}
+                  onSpeed={setSpeed}
                   url={currentUrl}
                   title={videoTitle}
                   adFilter={store.adFilter}
@@ -376,6 +410,16 @@ function WatchContent() {
               )}
             </div>
 
+            <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted flex-wrap">
+              <span className="tabular-nums">{!currentUrl ? '等待片源' : speed.start == null ? '等待起播' : '起播 ' + speed.start + ' ms'}
+                {speed.rate && ' · 最近分片 ' + speed.rate + ' Mbps'}</span>
+              <label className="flex items-center gap-1 py-2 cursor-pointer">
+                <input type="checkbox" checked={automatic} onChange={e => {
+                  setAutomatic(e.target.checked);
+                  attempted.current.clear();
+                }} />失败自动换源
+              </label>
+            </div>
             {/* 操作栏 */}
             <div className="flex flex-wrap items-center gap-2 mt-3 max-sm:[&>button]:min-h-11">
               <button
@@ -491,11 +535,23 @@ function WatchContent() {
 
       {switchOpen && (
         <SwitchSourceModal
+          auto={autoTargets}
+          year={detailQuery.data?.videoInfo?.year}
+          onTransfer={(source, id) => {
+            const seconds = playerApiRef.current?.getCurrentTime() || 0;
+            const key = progressKeyOf(sourceKey, vodId, currentIndex);
+            const previous = transfer.current?.key === key ? transfer.current :
+              lastPosition.current.key === key ? lastPosition.current : null;
+            transfer.current = {
+              key: progressKeyOf(source, id, currentIndex),
+              seconds: seconds > 1 ? seconds : previous?.seconds ?? 0,
+            };
+          }}
           currentTitle={videoTitle}
           currentSourceKey={sourceKey}
           currentVodId={vodId}
           currentIndex={currentIndex}
-          onClose={() => setSwitchOpen(false)}
+          onClose={() => { setAutoTargets(undefined); setSwitchOpen(false); }}
         />
       )}
     </div>

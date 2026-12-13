@@ -1,4 +1,5 @@
 'use client';
+import { segmentMbps } from '@/lib/auto-source';
 
 import { useEffect, useRef, useState } from 'react';
 import Artplayer from 'artplayer';
@@ -57,6 +58,7 @@ export interface PlayerSkipApi {
 }
 
 interface PlayerShellProps {
+  onSpeed?: (data: { start?: number; rate?: string }) => void;
   url: string;
   title: string;
   adFilter: boolean;
@@ -132,7 +134,7 @@ export function PlayerShell({
   onEnded,
   onPause,
   onQuality,
-  onRequestSwitchSource,
+  onSpeed, onRequestSwitchSource,
   onPrevEpisode,
   onNextEpisode,
   hasPrevEpisode,
@@ -143,6 +145,15 @@ export function PlayerShell({
   const artRef = useRef<any>(null);
   const hlsRef = useRef<Hls | null>(null);
   const volumeBoostRef = useRef<VolumeBoostHandle | null>(null);
+  const startedAt = useRef(0);
+  const speed = useRef<{ start?: number; rate?: string }>({});
+  const speedCallback = useRef(onSpeed);
+  speedCallback.current = onSpeed;
+  const resetSpeed = () => {
+    startedAt.current = performance.now();
+    speed.current = {};
+    speedCallback.current?.({});
+  };
   const [error, setError] = useState('');
   const [hint, setHint] = useState('');
   // 起播前的品牌占位图（沿用旧版 nomedia 素材），实际开始播放后隐藏
@@ -394,7 +405,7 @@ export function PlayerShell({
         if (override !== null) restoreOverrideRef.current = null;
         const currentDuration = artRef.current?.duration || video.duration || duration;
         let prefetchAnchor = video.currentTime;
-        if (saved > 10 && Number.isFinite(currentDuration) && saved < currentDuration - 2) {
+        if (saved > 1 && Number.isFinite(currentDuration) && saved < currentDuration - 2) {
           if (artRef.current) artRef.current.currentTime = saved;
           prefetchAnchor = saved;
           showHint(`已从 ${formatTime(saved)} 继续播放`);
@@ -457,7 +468,15 @@ export function PlayerShell({
       triggerRestore();
     });
     // 播放链路恢复（FRAG_LOADED / MANIFEST_PARSED）：静默窗外清零连续失败计数
-    hls.on(Hls.Events.FRAG_LOADED, () => recoveryRef.current?.markHealthy());
+    hls.on(Hls.Events.FRAG_LOADED, (_, { frag }) => {
+      recoveryRef.current?.markHealthy();
+      const { loaded, loading } = frag.stats;
+      const rate = segmentMbps(loaded, loading.end - loading.start);
+      if (rate && frag.type === 'main') {
+        speed.current = { ...speed.current, rate };
+        speedCallback.current?.(speed.current);
+      }
+    });
     // 单码率源在 MANIFEST 阶段拿不到 height（清单尚未解析），这里补一次。
     // 注意 data.level 是档位下标，分辨率在 levelInfo 上
     hls.on(Hls.Events.LEVEL_LOADED, (_evt, data) => {
@@ -507,6 +526,7 @@ export function PlayerShell({
             showHint(message);
             propsRef.current.onRequestSwitchSource?.(decision.reason);
           } else {
+            propsRef.current.onRequestSwitchSource?.(decision.reason);
             setError(`视频加载失败，${message}，请尝试其他视频源`);
           }
           break;
@@ -518,6 +538,7 @@ export function PlayerShell({
   /** 换集：重置每集状态并切换到新 HLS 源（不重建 ArtPlayer）。 */
   const loadEpisode = (targetUrl: string, restorePosition?: number) => {
     if (!targetUrl) return;
+    resetSpeed();
     // 未传覆盖值即清掉上一次的临时位置，避免跨集误用
     restoreOverrideRef.current = typeof restorePosition === 'number' && Number.isFinite(restorePosition)
       ? restorePosition
@@ -554,6 +575,7 @@ export function PlayerShell({
     const touchPointer = prefersTouchPointer();
     Artplayer.CONTROL_HIDE_TIME = touchPointer ? TOUCH_CONTROL_HIDE_MS : DESKTOP_CONTROL_HIDE_MS;
 
+    resetSpeed();
     // 初始化每集状态
     mediaHealthyRef.current = true;
     playbackStartedRef.current = false;
@@ -727,6 +749,10 @@ export function PlayerShell({
     });
 
     art.on('video:playing', () => {
+      if (!playbackStartedRef.current) {
+        speed.current = { ...speed.current, start: Math.round(performance.now() - startedAt.current) };
+        speedCallback.current?.(speed.current);
+      }
       playbackStartedRef.current = true;
       setShowPoster(false);
       // 仅在媒体真正恢复（有分片进入 buffer）后清错误遮罩：
@@ -744,6 +770,7 @@ export function PlayerShell({
         setupHls(art.video, currentMediaUrlRef.current, true);
         return;
       }
+      propsRef.current.onRequestSwitchSource?.('播放失败');
       setError('视频播放失败，请尝试其他视频源');
     });
     art.on('video:timeupdate', () => {

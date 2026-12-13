@@ -21,6 +21,7 @@ function fmtTime(ms: number): string {
 
 export function LiveEpgPanel({ epgUrl, tvgId }: { epgUrl?: string; tvgId?: string }) {
   const [now, setNow] = useState(() => Date.now());
+  const [expanded, setExpanded] = useState(false);
   const [expandedDesc, setExpandedDesc] = useState(false);
 
   // 30s 心跳刷新进度
@@ -34,6 +35,7 @@ export function LiveEpgPanel({ epgUrl, tvgId }: { epgUrl?: string; tvgId?: strin
     queryKey: ['liveEpg', epgUrl, tvgId],
     queryFn: ({ signal }) => api.liveEpg(epgUrl!, tvgId!, false, signal),
     enabled,
+    refetchInterval: 10 * 60_000,
     staleTime: 10 * 60_000,
   });
 
@@ -60,8 +62,8 @@ export function LiveEpgPanel({ epgUrl, tvgId }: { epgUrl?: string; tvgId?: strin
   }
 
   const data = epgQuery.data;
-  const current = data?.current;
-  const upcoming: EpgProgram[] = (data?.programs ?? []).filter((p) => p.start > now).slice(0, 5);
+  const current = [data?.current, ...(data?.programs ?? [])].find(p => p && p.start <= now && now < p.stop);
+  const upcoming: EpgProgram[] = (data?.programs ?? []).filter((p) => p.start > now);
 
   const progress = current ? Math.min(100, Math.max(0, ((now - current.start) / (current.stop - current.start)) * 100)) : 0;
 
@@ -106,9 +108,11 @@ export function LiveEpgPanel({ epgUrl, tvgId }: { epgUrl?: string; tvgId?: strin
 
       {upcoming.length > 0 && (
         <div>
-          <h4 className="text-xs font-semibold text-content mb-1.5">接下来</h4>
+          <h4 className="text-xs font-semibold text-content mb-1.5">节目预告
+            {upcoming.length > 5 && <button className="float-right text-accent" onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '全部 '+upcoming.length+' 个'}</button>}
+          </h4>
           <ul className="space-y-1">
-            {upcoming.map((p) => (
+            {upcoming.slice(0, expanded ? undefined : 5).map((p) => (
               <li
                 key={`${p.start}-${p.title}`}
                 className={cn(
@@ -117,7 +121,7 @@ export function LiveEpgPanel({ epgUrl, tvgId }: { epgUrl?: string; tvgId?: strin
                 )}
                 title={p.desc || p.title}
               >
-                <span className="text-faint tabular-nums shrink-0">{fmtTime(p.start)}</span>
+                <span className="text-faint tabular-nums shrink-0">{new Date(p.start).toDateString() !== new Date(now).toDateString() && new Date(p.start).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})+' '}{fmtTime(p.start)}–{fmtTime(p.stop)}</span>
                 <span className="text-content truncate">{p.title}</span>
               </li>
             ))}

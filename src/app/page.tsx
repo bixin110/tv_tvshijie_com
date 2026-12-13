@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { RecommendSection } from '@/components/douban-section';
@@ -40,9 +41,12 @@ function HomeContent() {
   const enabled = useAppStore(s => s.doubanEnabled);
   const mode = useAppStore(s => s.recommendSource);
   const active = channel ?? (mode === 'douban' ? '电影' : null);
+  const urlQuery = searchParams.get('s') || '';
+  const [browse, setBrowse] = useState(false);
+  useEffect(() => setBrowse(false), [channel, urlQuery]);
   const router = useRouter();
   const { toast } = useToast();
-  const urlQuery = searchParams.get('s') || '';
+
   // 精确订阅所需字段（对齐 live 页的做法）：搜索流式期间逐源写健康度、
   // 打开设置抽屉/历史面板等无关 store 变化，都不应触发首页整树重渲染
   const customAPIs = useAppStore((s) => s.customAPIs);
@@ -204,7 +208,7 @@ function HomeContent() {
         <section className={cn('flex flex-col items-center', urlQuery ? 'mb-6' : 'mt-8 mb-8')}>
           {!urlQuery && (
             <header className="text-center mb-6">
-              <h1 className="text-4xl sm:text-5xl font-bold brand-gradient inline-flex items-center gap-3"><img src="/liangjia.png" alt="" width="48" height="48" />良家影视</h1>
+              <h1 className="text-4xl sm:text-5xl font-bold brand-gradient inline-flex items-center gap-3"><Image src="/liangjia.png" alt="" width={48} height={48} priority />良家影视</h1>
             </header>
           )}
           {urlQuery && <h1 className="sr-only">良家影视 视频搜索</h1>}
@@ -386,7 +390,11 @@ function HomeContent() {
 
         {/* 首页推荐（有搜索时隐藏） */}
         {!urlQuery && enabled && <>
-          {active === '按片源' ? <Catalog channel={active} sources={querySources} filter={yellowFilter} onPick={setDetailItem} /> : <RecommendSection channel={active}
+          {active && active !== '按片源' && <div className="flex items-center gap-4 text-sm mb-3">
+            <button className="aria-pressed:text-accent" aria-pressed={!browse} onClick={() => setBrowse(false)}>精选推荐</button>
+            <button className="aria-pressed:text-accent" aria-pressed={browse} onClick={() => setBrowse(true)}>分类片库</button>
+          </div>}
+          {active && (active === '按片源' || browse) ? <Catalog key={active} channel={active} sources={querySources} filter={yellowFilter} onPick={setDetailItem} /> : <RecommendSection channel={active}
             onPick={(title) => {
               setInput(title);
               runSearch(title);

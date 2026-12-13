@@ -16,7 +16,7 @@ export interface ProbeLike {
 }
 
 export type LiveSortMode = 'default' | 'name' | 'group' | 'probe' | 'recent';
-export type AliveFilter = 'off' | 'ok' | 'green';
+export type AliveFilter = 'off' | 'ok' | 'green' | 'failed';
 
 /**
  * 「源限速」阈值（kbps）：分片可达但吞吐低于该值的源无法流畅缓冲。
@@ -63,6 +63,7 @@ export function matchesKeyword(channel: KeywordMatchable, normalizedKeyword: str
  */
 export function matchesAlive(probe: ProbeLike | undefined, mode: AliveFilter): boolean {
   if (mode === 'off') return true;
+  if (mode === 'failed') return probe?.ok === false;
   if (!probe?.ok) return false;
   if (mode === 'green') return probe.level === 'segment' && !isSlowSource(probe);
   return true;

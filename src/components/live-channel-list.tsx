@@ -112,6 +112,11 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
   }, [isProbing]);
 
   const favSet = useMemo(() => new Set(liveFavorites), [liveFavorites]);
+  const pinFavorite = useCallback((url: string) => {
+    useAppStore.setState(s => ({ liveFavorites: [url, ...s.liveFavorites.filter(value => value !== url)] }));
+    setSortMode('default');
+    listRef.current?.scrollTo({ top: 0 });
+  }, []);
   const recentOrder = useMemo(() => new Map(liveRecent.map((r, i) => [r.url, i] as const)), [liveRecent]);
   const normalizedKeyword = useMemo(() => normalizeForSearch(debouncedKeyword.trim()), [debouncedKeyword]);
 
@@ -121,7 +126,8 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
   const matched = useMemo(() => {
     let list: LiveChannelItem[];
     if (view === 'fav') {
-      list = channels.filter((c) => favSet.has(c.url));
+      const byUrl = new Map(channels.map(c => [c.url, c]));
+      list = Array.from(favSet, url => byUrl.get(url)).filter((c): c is LiveChannelItem => Boolean(c));
     } else if (view === 'recent') {
       // 按最近观看时间倒序
       list = liveRecent
@@ -151,7 +157,7 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
   }, [filtered, onFilteredChange]);
 
   /** 全部视图且无关键字时按分组折叠展示；收藏/最近/搜索结果保持扁平列表 */
-  const accordion = view === 'all' && !normalizedKeyword;
+  const accordion = view === 'all' && !normalizedKeyword && aliveFilter !== 'failed';
 
   const rows = useMemo<ListRow[]>(() => {
     if (!accordion) {
@@ -194,13 +200,15 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
   const aliveCounts = useMemo(() => {
     let ok = 0;
     let green = 0;
+    let failed = 0;
     for (const c of matched) {
       const p = probeResults.get(c.url);
+      if (p?.ok === false) failed++;
       if (!p?.ok) continue;
       ok++;
       if (matchesAlive(p, 'green')) green++;
     }
-    return { ok, green };
+    return { ok, green, failed };
   }, [matched, probeResults]);
 
   const virtualizer = useVirtualizer({
@@ -331,6 +339,11 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
         ))}
       </div>
 
+      {view === 'fav' && <div className="px-3 pb-2 text-xs flex justify-between">
+        <span className="text-muted">点击星标取消收藏</span>
+        <button className="text-accent disabled:opacity-50" disabled={isProbing || !matched.length}
+          onClick={() => void probe(matched, true)}>复测收藏</button>
+      </div>}
       {/* 搜索 + 排序 */}
       <div className="px-3 py-2 shrink-0 flex items-center gap-1.5">
         <input
@@ -372,10 +385,10 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
         <button
           className="btn-ghost btn-sm"
           disabled={isProbing || filtered.length === 0}
-          onClick={() => void probe(filtered)}
+          onClick={() => void probe(filtered, aliveFilter === 'failed')}
           title="探测当前列表频道是否可播（分片级校验；量大时自动分批排队跑完，结果 6 小时内有效）"
         >
-          测活
+          {aliveFilter === 'failed' ? '重新检测' : '检测频道'}
         </button>
         {/* 同一操作位按时机切换：测活中=取消（保留已完成结果）；空闲且有结果=清除全部 */}
         {isProbing ? (
@@ -433,6 +446,10 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
               title="看所有验证通过（含直链/清单级弱验证）的频道"
             >
               可播 {aliveCounts.ok}
+            </button>
+            <button aria-pressed={aliveFilter === 'failed'} className="text-xs text-danger aria-pressed:underline"
+              onClick={() => setAliveFilter(v => v === 'failed' ? 'off' : 'failed')}>
+              疑似失效 {aliveCounts.failed}
             </button>
           </>
         )}
@@ -501,6 +518,7 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
                       imageProxyMode={imageProxyMode}
                       customProxy={customImageProxy}
                       onSelect={onSelect}
+                      onPin={view === 'fav' ? pinFavorite : undefined}
                       onRemoveRecent={view === 'recent' ? removeRecent : undefined}
                     />
                   )}
@@ -565,6 +583,7 @@ const ChannelRow = memo(function ChannelRow({
   imageProxyMode,
   customProxy,
   onSelect,
+  onPin,
   onRemoveRecent,
 }: {
   channel: LiveChannelItem;
@@ -577,6 +596,7 @@ const ChannelRow = memo(function ChannelRow({
   customProxy: string;
   onSelect: (channel: LiveChannelItem) => void;
   /** 仅最近视图传入：删除该条观看记录 */
+  onPin?: (url: string) => void;
   onRemoveRecent?: (url: string) => void;
 }) {
   const [logoFailed, setLogoFailed] = useState(false);
@@ -668,6 +688,8 @@ const ChannelRow = memo(function ChannelRow({
             <div className="text-[10px] text-faint truncate">{channel.group}</div>
           )}
         </div>
+        {onPin && <button className="shrink-0 text-xs text-accent px-1 py-2" aria-label={'置顶收藏 ' + channel.name}
+          onClick={e => { e.stopPropagation(); onPin(channel.url); }}>置顶</button>}
         {/* 最近观看单条删除（仅最近视图；移动端常显） */}
         {onRemoveRecent && (
           <button

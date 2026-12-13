@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client-api';
 import type { SourceConfig, SearchResultItem } from '@/lib/types';
 import { buildWatchUrl, cn } from '@/lib/utils';
-import { useAppStore, resolveSource } from '@/lib/store';
+import { canResumeOn } from '@/lib/auto-source';
+import { useAppStore, resolveSource, isSourceDisabled, isInDisabledSubscription } from '@/lib/store';
 import { qualityKey, qualityLabel } from '@/lib/quality';
 import { useToast } from './toast';
 import { Icon } from './icon';
@@ -26,6 +27,7 @@ interface Candidate {
   ms?: number;
   ok?: boolean;
   episodes?: number;
+  hasEpisode?: boolean;
   /** 测速失败原因：失败源点开后至少能知道是超时、还是源站直接拒绝 */
   error?: string;
 }
@@ -37,12 +39,16 @@ const isCurrentCandidate = (c: Candidate, sourceKey: string, vodId: string) =>
   c.source.key === sourceKey && String(c.result.vodId) === String(vodId);
 
 export function SwitchSourceModal({
+  auto, year, onTransfer,
   currentTitle,
   currentSourceKey,
   currentVodId,
   currentIndex,
   onClose,
 }: {
+  auto?: ReadonlySet<string>;
+  year?: string;
+  onTransfer: (source: string, id: string) => void;
   currentTitle: string;
   currentSourceKey: string;
   currentVodId: string;
@@ -76,7 +82,7 @@ export function SwitchSourceModal({
     return store.selectedKeys
       .map((key) => resolveSource(store, key))
       .filter((s): s is SourceConfig => {
-        if (!s || seen.has(s.key)) return false;
+        if (!s || seen.has(s.key) || isSourceDisabled(store, s.key) || isInDisabledSubscription(store, s.key) || (store.yellowFilter && s.isAdult)) return false;
         seen.add(s.key);
         return true;
       });
@@ -133,6 +139,7 @@ export function SwitchSourceModal({
             c.ok = r.ok;
             c.ms = r.ms;
             c.episodes = r.detail?.episodes.length ?? 0;
+            c.hasEpisode = Boolean(r.detail?.episodes[currentIndex]);
             c.error = r.ok ? undefined : r.error;
           })
         );
@@ -240,24 +247,40 @@ export function SwitchSourceModal({
     }
   };
 
-  const switchTo = (c: Candidate) => {
+  const switchTo = (c: Candidate, automatic = false) => {
     if (!c.episodes) {
       toast('该源无可用播放资源', 'warning');
       return;
     }
     const targetIndex = currentIndex < c.episodes ? currentIndex : 0;
+    if (targetIndex === currentIndex && (!year || !c.result.year || year === c.result.year) && c.result.name.trim() === currentTitle.trim()) onTransfer(c.source.key, c.result.vodId);
     onClose(); // 先关闭面板，避免路由参数变化后弹窗残留旧数据
-    router.push(
+    const navigate = automatic ? router.replace : router.push;
+    navigate(
       buildWatchUrl({
         sourceKey: c.source.key,
         vodId: c.result.vodId,
         index: targetIndex,
-        title: c.result.name || currentTitle,
+        title: automatic ? currentTitle : c.result.name || currentTitle,
         sourceUrl: c.source.url,
         detail: c.source.detail,
       })
     );
   };
+
+  const handled = useRef(false);
+  useEffect(() => {
+    if (!auto || phase !== 'done' || handled.current) return;
+    handled.current = true;
+    const best = sorted.find(c => canResumeOn(c, currentTitle, year, currentIndex, auto));
+    if (!best) {
+      toast('没有匹配当前集的备用源，请手动选择', 'warning');
+      return;
+    }
+    toast('已切换至 ' + best.source.name, 'success');
+    switchTo(best, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, phase, sorted, currentTitle, currentIndex, year]);
 
   return (
     <div
@@ -282,10 +305,10 @@ export function SwitchSourceModal({
               {currentTitle}
             </h2>
             <p className="text-xs text-faint">
-              {phase === 'searching'
+              {auto && phase !== 'done' && '自动换源 · 关闭可取消 · '}{phase === 'searching'
                 ? '正在搜索各资源...'
                 : phase === 'testing'
-                  ? '正在测试各资源速率...'
+                  ? '正在测试详情接口响应时间...'
                   : `共 ${sorted.length} 个来源 · ${sorted.filter((c) => c.ok).length} 个可用`}
             </p>
             {phase === 'done' && progress.total > 0 && (

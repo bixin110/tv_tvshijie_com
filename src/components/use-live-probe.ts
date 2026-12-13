@@ -112,7 +112,7 @@ export function useLiveProbe() {
   }, []);
 
   const probe = useCallback(
-    async (targets: { url: string }[]) => {
+    async (targets: { url: string }[], force = false) => {
       const allUrls = [...new Set(targets.map((t) => t.url))];
       if (allUrls.length === 0) return;
       if (allUrls.length > MAX_TARGETS) {
@@ -125,7 +125,7 @@ export function useLiveProbe() {
       const cached = useAppStore.getState().liveProbeResults;
       const stale = urls.filter((u) => {
         const e = cached[u];
-        return !e || now - e.timestamp >= LIVE_PROBE_TTL_MS;
+        return force || !e || now - e.timestamp >= LIVE_PROBE_TTL_MS;
       });
       if (stale.length === 0) {
         showHint('测活结果 6 小时内有效，无需重测');
