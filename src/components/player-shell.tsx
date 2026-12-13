@@ -231,7 +231,7 @@ export function PlayerShell({
   };
 
   // 片段缓存开启时调大 hls.js 自身缓冲，缓冲之外的空窗由预取器补齐
-  const buildHlsConfig = (): Partial<HlsConfig> => {
+  const buildHlsConfig = (blockAd: boolean): Partial<HlsConfig> => {
     const p = propsRef.current;
     const cacheSettings = loadCacheSettings();
     const mobile = window.matchMedia('(pointer: coarse)').matches;
@@ -252,7 +252,7 @@ export function PlayerShell({
       abrEwmaDefaultEstimate: 500_000,
       appendErrorMaxRetry: 5,
       // 组合 loader：广告过滤（blockAd 随设置）+ 片段缓存命中（cacheEnabled）
-      loader: createHlsLoader(Hls, { blockAd: p.adFilter }) as unknown as HlsConfig['loader'],
+      loader: createHlsLoader(Hls, { blockAd }) as unknown as HlsConfig['loader'],
     };
   };
 
@@ -460,7 +460,10 @@ export function PlayerShell({
     currentMediaUrlRef.current = mediaUrl;
     const directMedia = isNativeMediaUrl(mediaUrl);
     const hlsJsSupported = !directMedia && Hls.isSupported();
-    const preferNative = !forceHlsJs && Boolean(video.getAttribute('x5-video-player-type'));
+    const isQqPlayback = video.getAttribute('x5-video-player-type') === 'h5-page';
+    const preferNative = !forceHlsJs && isQqPlayback;
+    // Keep the upstream timeline intact on QQ, including ad-to-content discontinuities.
+    const blockAd = propsRef.current.adFilter && !isQqPlayback;
     const playback = directMedia ? 'native' : selectHlsPlayback(hlsJsSupported, video, preferNative);
     if (playback === 'unsupported') {
       video.removeAttribute('src');
@@ -474,7 +477,7 @@ export function PlayerShell({
       if (hlsJsSupported) {
         nativeFallbackRef.current = () => setupHls(video, mediaUrl, allowProxyFallback, true);
       }
-      video.src = !directMedia && propsRef.current.adFilter && /^https?:\/\//i.test(mediaUrl)
+      video.src = !directMedia && blockAd && /^https?:\/\//i.test(mediaUrl)
         ? `/api/proxy?filterAds=1&url=${encodeURIComponent(mediaUrl)}`
         : mediaUrl;
       video.load();
@@ -482,7 +485,7 @@ export function PlayerShell({
       return;
     }
 
-    const hls = new Hls(buildHlsConfig());
+    const hls = new Hls(buildHlsConfig(blockAd));
     hlsRef.current = hls;
     hls.loadSource(mediaUrl);
     hls.attachMedia(video);
@@ -1213,7 +1216,7 @@ export function PlayerShell({
   const firstAdFilterRef = useRef(true);
   useEffect(() => {
     if (firstAdFilterRef.current) { firstAdFilterRef.current = false; return; }
-    if (artRef.current) {
+    if (artRef.current && !artRef.current.video.hasAttribute('x5-video-player-type')) {
       // 先把当前播放头落库（5s 节流可能还没写），再用它覆盖 DB/URL 里的旧位置；
       // 用当前实际媒体地址：代理回退生效时切广告过滤不应跳回直连形式
       const current = artRef.current.currentTime;
