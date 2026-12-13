@@ -4,7 +4,7 @@
 export default function AboutPage() {
   return (
     <div className="flex-1 flex flex-col">
-      <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-10 space-y-8">
+      <main className="flex-1 site-width py-10 space-y-8 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-6 lg:content-start lg:[&>section]:bg-card lg:[&>section]:rounded-2xl lg:[&>section]:p-8 lg:[&>section]:border lg:[&>section]:border-line">
         <section>
           <h1 className="text-xl font-bold text-content mb-3">关于 良家影视</h1>
           <p className="text-sm text-muted leading-relaxed">

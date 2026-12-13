@@ -1,4 +1,5 @@
 'use client';
+import { FloatPlayer } from '@/components/float-player';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -321,7 +322,7 @@ function WatchContent() {
   return (
     <div className="flex-1 flex flex-col">
       <div role="group" aria-label="播放操作" className="border-b border-line">
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 h-14 flex items-center gap-1.5 sm:gap-3">
+        <div className="site-width h-14 flex items-center gap-1.5 sm:gap-3">
           <BackButton />
           <HomeButton />
           <div className="min-w-0">
@@ -358,10 +359,11 @@ function WatchContent() {
         </div>
       </div>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-4">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-4">
+      <main className="flex-1 site-width py-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_clamp(300px,23vw,460px)] gap-4">
           <div className="contents lg:block">
-            <div ref={playerFrameRef} className="aspect-video bg-black sm:rounded-lg overflow-hidden -mx-4 sm:mx-0">
+            <div ref={playerFrameRef}>
+              <FloatPlayer enabled={Boolean(currentUrl)}>
               {currentUrl ? (
                 <PlayerShell
                   onRequestSwitchSource={requestFallback}
@@ -408,6 +410,7 @@ function WatchContent() {
                   )}
                 </div>
               )}
+              </FloatPlayer>
             </div>
 
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted flex-wrap">

@@ -218,3 +218,15 @@ body {
     min-width: 40px !important;
   }
 }
+
+.site-width {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+@media (min-width: 1024px) {
+  .site-width { padding-inline: clamp(24px, 3.4vw, 112px); }
+  .screen-frame { max-height: 76dvh; width: 100%; }
+  .spotlight { min-height: clamp(300px, 21vw, 440px); }
+  .spotlight { border: 1px solid rgb(var(--c-line)); }
+}

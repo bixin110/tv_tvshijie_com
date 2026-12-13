@@ -1,4 +1,5 @@
 'use client';
+import { FloatPlayer } from '@/components/float-player';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -228,16 +229,17 @@ function LiveContent() {
 
   return (
     <div className="flex-1 flex flex-col">
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-4">
+      <main className="flex-1 site-width py-4">
         {sports && <div className="flex items-center gap-3 mb-3 text-sm">
           <h1 className="font-semibold">体育直播</h1>
           <span className="text-muted">{playlistsQuery.isLoading ? '加载中…' : channels.length + ' 个频道'}</span>
           <button className="text-accent hover:underline" onClick={() => router.push('/live')}>全部频道</button>
         </div>}
-        <div className={cn('grid grid-cols-1 gap-4', collapsed ? 'lg:grid-cols-[minmax(0,1fr)_2rem]' : 'lg:grid-cols-[minmax(0,1fr)_320px]')}>
+        <div className={cn('grid grid-cols-1 gap-4', collapsed ? 'lg:grid-cols-[minmax(0,1fr)_2rem]' : 'lg:grid-cols-[minmax(0,1fr)_clamp(320px,24vw,480px)]')}>
           {/* 主栏：播放器 + 信息条 + 节目单 */}
           <div className="min-w-0">
-            <div className="aspect-video bg-black sm:rounded-lg overflow-hidden -mx-4 sm:mx-0">
+            <div>
+              <FloatPlayer enabled={Boolean(currentUrl)}>
               {currentUrl ? (
                 <LivePlayer
                   url={currentUrl}
@@ -260,6 +262,7 @@ function LiveContent() {
                   </p>
                 </div>
               )}
+              </FloatPlayer>
             </div>
 
             {/* 频道信息条 */}

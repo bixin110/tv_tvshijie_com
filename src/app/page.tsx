@@ -191,7 +191,7 @@ function HomeContent() {
     <div className="flex-1 flex flex-col">
 
 
-      <main className="relative flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+      <main className="relative flex-1 site-width py-6">
         {/* 首屏氛围渐变 */}
         {!urlQuery && (
           <div
@@ -205,9 +205,9 @@ function HomeContent() {
         )}
 
         {/* 搜索区 */}
-        <section className={cn('flex flex-col items-center', urlQuery ? 'mb-6' : 'mt-8 mb-8')}>
+        <section className={cn('flex flex-col items-center', urlQuery ? 'mb-6' : 'mt-8 mb-8 lg:mt-0 lg:mb-5')}>
           {!urlQuery && (
-            <header className="text-center mb-6">
+            <header className="text-center mb-6 lg:sr-only">
               <h1 className="text-4xl sm:text-5xl font-bold brand-gradient inline-flex items-center gap-3"><Image src="/liangjia.png" alt="" width={48} height={48} priority />良家影视</h1>
             </header>
           )}
@@ -354,7 +354,7 @@ function HomeContent() {
               <NoSourceGuide hasSources={customAPIs.length > 0 || envSources.length > 0} />
             ) : list.length > 0 ? (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[2000px]:grid-cols-5 gap-3 items-start">
                   {visibleGroups.map((group) => (
                     <AggregatedCard
                       key={group.key}
@@ -390,7 +390,7 @@ function HomeContent() {
 
         {/* 首页推荐（有搜索时隐藏） */}
         {!urlQuery && enabled && <>
-          {active && active !== '按片源' && <div className="flex items-center gap-4 text-sm mb-3">
+          {active && active !== '按片源' && <div className="flex items-center gap-4 text-sm mb-3 lg:text-base lg:font-semibold lg:gap-7">
             <button className="aria-pressed:text-accent" aria-pressed={!browse} onClick={() => setBrowse(false)}>精选推荐</button>
             <button className="aria-pressed:text-accent" aria-pressed={browse} onClick={() => setBrowse(true)}>分类片库</button>
           </div>}
@@ -411,7 +411,7 @@ function HomeContent() {
 
 function ResultsSkeleton() {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[2000px]:grid-cols-5 gap-3">
       {Array.from({ length: 6 }).map((_, i) => (
         // 结构对齐真实结果卡（左侧缩略图 + 右侧文字块），避免占位与真实卡片形状不符
         <div key={i} className="card flex h-28 overflow-hidden">

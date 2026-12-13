@@ -82,7 +82,7 @@ function Results({ source, channel, filter, onPick }: {
       <button className="col-span-full justify-self-end px-2 py-1 text-accent" onClick={() => setValues(['','','',''])}>重置</button>
     </div>
     <p role="status" className="text-xs text-muted mb-4">{categories.isLoading || (isFetching && !rows.length) ? '正在读取片源…' : !rows.length ? '当前片源已加载的页面暂无匹配，请加载更多或换源。' : `${isFetching ? '正在补充影片 · ' : ''}已加载的${channel === '按片源' ? '影片' : channel} · 匹配 ${found.length} / ${rows.length} 部`}</p>
-    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
+    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(145px,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 lg:gap-4">
       {found.map(item => <DoubanCard key={item.vodId} item={{ title: item.name, cover: item.pic || '' }}
         onClick={() => onPick({ ...item, sourceName: source.name, sourceKey: source.key, isAdult: source.isAdult })} />)}
     </div>
