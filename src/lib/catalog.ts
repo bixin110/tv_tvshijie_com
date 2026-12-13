@@ -1,7 +1,7 @@
 import type { SearchResultItem } from './types';
 export const channels = ['电影', '电视剧', '动漫', '综艺', '纪录片', '按片源'] as const;
 export type Channel = typeof channels[number];
-export type Entry = SearchResultItem & { cast: string; genre: string };
+export type Entry = SearchResultItem & { cast: string; genre: string; catalogTypeId?: string };
 
 export function belongs(channel: Channel, c: { type: string; tag: string }) {
   if (channel === '动漫') return /动画|动漫|番剧/.test(c.tag);
