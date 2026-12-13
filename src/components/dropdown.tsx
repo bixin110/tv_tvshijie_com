@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 import { Icon } from './icon';
+import { revealOption } from './reveal-option';
 
 export interface DropdownOption {
   value: string;
@@ -31,11 +32,22 @@ export function Dropdown({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  /** 键盘 / 悬停高亮项下标；-1 表示无高亮 */
+  /** 键盘高亮项下标；-1 表示无高亮 */
   const [active, setActive] = useState(-1);
+  const listRef = useRef<HTMLUListElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const selected = options.find((o) => o.value === value);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    revealOption(list, list?.querySelector('[aria-selected="true"]') ?? null, true);
+  }, [open, value]);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    revealOption(list, list?.children.item(active)?.firstElementChild ?? null);
+  }, [open, active]);
 
   // 展开期间监听外部点击收起
   useEffect(() => {
@@ -117,6 +129,7 @@ export function Dropdown({
       </button>
       {open && (
         <ul
+          ref={listRef}
           role="listbox"
           aria-label={ariaLabel}
           className={cn(
@@ -134,10 +147,9 @@ export function Dropdown({
                   type="button"
                   role="option"
                   aria-selected={isSelected}
-                  onMouseEnter={() => setActive(i)}
                   onClick={() => pick(o.value)}
                   className={cn(
-                    'flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors',
+                    'flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-hover',
                     i === active && 'bg-hover'
                   )}
                 >

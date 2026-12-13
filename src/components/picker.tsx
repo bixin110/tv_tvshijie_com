@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { revealOption } from './reveal-option';
 
 type Option = { key: string; name: string };
 
@@ -35,7 +36,7 @@ export function PickerDialog({ label, options, value, choose, close, renderOptio
   const list = useRef<HTMLDivElement>(null);
   const visible = options.filter(o => o.name.toLowerCase().includes(search.trim().toLowerCase()));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const panel = dialog.current;
     if (!panel) return;
     const root = document.documentElement;
@@ -49,6 +50,7 @@ export function PickerDialog({ label, options, value, choose, close, renderOptio
       panel.style.bottom = Math.max(0, window.innerHeight - height - (viewport?.offsetTop ?? 0)) + 'px';
     };
     resize();
+    revealOption(list.current, list.current?.querySelector('[aria-pressed="true"]') ?? null, true);
     viewport?.addEventListener('resize', resize);
     viewport?.addEventListener('scroll', resize);
     return () => {
