@@ -1,4 +1,5 @@
 'use client';
+import { HLS_UNSUPPORTED, selectHlsPlayback } from '@/lib/hls-playback';
 
 import { PlayerPoster } from './player-poster';
 import { resumeSeconds, segmentMbps } from '@/lib/auto-source';
@@ -255,7 +256,7 @@ export function PlayerShell({
   // 当前集预取（episodeKey 缺省 = 关闭，见 ensure 内部 settings.enabled 判断）
   const ensurePrefetch = (mediaUrl: string, currentTime: number, horizonSeconds?: number) => {
     const p = propsRef.current;
-    if (!p.episodeKey) return;
+    if (!p.episodeKey || !hlsRef.current) return;
     const mobile = window.matchMedia('(pointer: coarse)').matches;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || ['2g', 'slow-2g'].includes(connection?.effectiveType ?? '')) {
@@ -453,9 +454,16 @@ export function PlayerShell({
     hlsRef.current?.destroy();
     hlsRef.current = null;
     currentMediaUrlRef.current = mediaUrl;
+    const playback = isNativeMediaUrl(mediaUrl) ? 'native' : selectHlsPlayback(Hls.isSupported(), video);
+    if (playback === 'unsupported') {
+      video.removeAttribute('src');
+      video.load();
+      setError(HLS_UNSUPPORTED);
+      return;
+    }
     const triggerRestore = attachRestoreListeners(video, mediaUrl);
 
-    if (isNativeMediaUrl(mediaUrl)) {
+    if (playback === 'native') {
       video.src = mediaUrl;
       video.load();
       video.play().catch(() => {});

@@ -1,4 +1,5 @@
 'use client';
+import { HLS_UNSUPPORTED, selectHlsPlayback } from '@/lib/hls-playback';
 
 import { PlayerPoster } from './player-poster';
 
@@ -106,9 +107,11 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
     let disposed = false;
     let destroyed = false;
     /** 原生播放注册的 error 监听清理函数（切台/销毁时调用） */
+    let nativeMode = false;
     let nativeCleanup: (() => void) | null = null;
 
     const cleanupEngines = () => {
+      nativeMode = false;
       hlsRef.current?.destroy();
       hlsRef.current = null;
       if (mpegtsRef.current) {
@@ -134,6 +137,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
       failMessage?: string
     ) => {
       cleanupEngines();
+      nativeMode = true;
       const onError = () => {
         video.removeEventListener('error', onError);
         nativeCleanup = null;
@@ -153,7 +157,21 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
     };
 
     /** HLS 直播参数：小缓冲、快速追帧；与点播（大缓冲、进度恢复）刻意区分 */
+    let unsupportedHls = false;
     const setupHls = (video: HTMLVideoElement, mediaUrl: string, stage: 'direct' | 'proxy') => {
+      const playback = selectHlsPlayback(Hls.isSupported(), video);
+      if (playback !== 'hls-js') {
+        // 无扩展名的直播地址也可能返回浏览器支持的普通媒体文件。
+        if (playback === 'native' || !/\.m3u8(?:[?#]|$)/i.test(url)) {
+          setupNative(video, mediaUrl, stage === 'direct',
+            playback === 'unsupported' ? HLS_UNSUPPORTED : undefined);
+        } else {
+          cleanupEngines();
+          unsupportedHls = true;
+          setError(HLS_UNSUPPORTED);
+        }
+        return;
+      }
       cleanupEngines();
       let liveNetRetryCount = 0;
       let mediaRecoverCount = 0;
@@ -364,7 +382,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
     });
     art.on('video:error', () => {
       // mpegts 走自身 ERROR 事件；这里兜底其它未知错误
-      if (!mpegtsRef.current) setError('视频播放失败，请尝试其他频道');
+      if (!mpegtsRef.current && !nativeMode && !unsupportedHls) setError('视频播放失败，请尝试其他频道');
     });
     art.on('ready', () => {
       // 直播隐藏进度条（ArtPlayer 无原生 isLive 开关）
@@ -376,7 +394,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
 
     // 15s 内未起播则提示
     const startTimer = setTimeout(() => {
-      if (!playbackStarted && !disposed && !destroyed) {
+      if (!playbackStarted && !disposed && !destroyed && !unsupportedHls) {
         setError('频道加载超时，可能该源已失效，请尝试其他频道');
       }
     }, 15000);
