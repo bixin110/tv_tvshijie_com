@@ -636,7 +636,14 @@ export function PlayerShell({
       hotkey: false,
       theme: '#2563eb',
       lang: navigator.language.toLowerCase().startsWith('zh') ? 'zh-cn' : 'en',
-      moreVideoAttr: { crossOrigin: 'anonymous', playsInline: true },
+      moreVideoAttr: {
+        crossOrigin: 'anonymous',
+        playsInline: true,
+        // Request inline, page-layer playback on Android QQ Browser's X5 engine.
+        ...(/Android/i.test(navigator.userAgent) && /MQQBrowser/i.test(navigator.userAgent)
+          ? { 'webkit-playsinline': '', 'x5-playsinline': '', 'x5-video-player-type': 'h5-page' }
+          : {}),
+      },
       // 上/下集放在播放键右侧：换集是看剧最高频的动作，不该让用户滚回页面下方找按钮
       controls: [
         { name: 'native-pip', position: 'right', index: 31, html: '<span class="pip-host"></span>' },
