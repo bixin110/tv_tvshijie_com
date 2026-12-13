@@ -1,4 +1,6 @@
 'use client';
+
+import { PlayerPoster } from './player-poster';
 import { resumeSeconds, segmentMbps } from '@/lib/auto-source';
 
 import { useEffect, useRef, useState } from 'react';
@@ -1176,17 +1178,7 @@ export function PlayerShell({
   return (
     <div className="relative isolate w-full h-full">
       <div ref={containerRef} className="w-full h-full" style={{ WebkitTouchCallout: 'none' }} />
-      {showPoster && !error && (
-        <div
-          className="absolute inset-0 bg-black pointer-events-none"
-          style={{
-            backgroundImage: 'url(/player-poster.png)',
-            backgroundSize: 'contain',
-            backgroundPosition: 'center',
-            backgroundRepeat: 'no-repeat',
-          }}
-        />
-      )}
+      {showPoster && !error && <PlayerPoster />}
       {!error && skipPrompt && (
         <button
           type="button"
