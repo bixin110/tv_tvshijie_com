@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { matches, type Channel, type Entry } from '@/lib/catalog';
+import { catalogFields, needsCatalogPage, matches, type Channel, type Entry } from '@/lib/catalog';
 import type { SearchResultItem, SourceConfig } from '@/lib/types';
 import { DoubanCard } from './video-card';
 
@@ -61,14 +61,14 @@ function Results({ source, channel, filter, onPick }: {
   const { fetchNextPage, isFetching, hasNextPage, isError } = query;
   const loaded = query.data?.pages.length ?? 0;
   useEffect(() => {
-    if (categories.isLoading || isFetching || rows.length || channel === '按片源') return;
-    if (selectedType && (loaded || isError)) {
+    if (categories.isLoading || isFetching || !needsCatalogPage(channel, rows.length, loaded)) return;
+    if (selectedType && !rows.length && (loaded || isError)) {
       setFallback(true);
-    } else if (!isError && hasNextPage && loaded < 4) {
+    } else if (!isError && hasNextPage) {
       void fetchNextPage({ cancelRefetch: false });
     }
   }, [categories.isLoading, isFetching, rows.length, channel, selectedType, loaded, isError, hasNextPage, fetchNextPage]);
-  const fields = (r: Entry) => [r.genre || r.typeName, r.area, r.year, r.cast].map(v => (v || '').split(/[,，、/|]+/).map(t => t.trim()).filter(Boolean));
+  const fields = catalogFields;
   const found = rows.filter(r => fields(r).every((list,i) => !values[i] || list.includes(values[i])));
   return <>
     <div className="grid grid-cols-2 gap-2 my-3 text-sm sm:grid-cols-4">
@@ -81,7 +81,7 @@ function Results({ source, channel, filter, onPick }: {
       })}
       <button className="col-span-full justify-self-end px-2 py-1 text-accent" onClick={() => setValues(['','','',''])}>重置</button>
     </div>
-    <p role="status" className="text-xs text-muted mb-4">{categories.isLoading || (isFetching && !rows.length) ? '正在读取片源…' : !rows.length ? '当前片源已加载的页面暂无匹配，请加载更多或换源。' : `仅筛选已加载的${channel === '按片源' ? '影片' : channel} · 匹配 ${found.length} / ${rows.length} 部`}</p>
+    <p role="status" className="text-xs text-muted mb-4">{categories.isLoading || (isFetching && !rows.length) ? '正在读取片源…' : !rows.length ? '当前片源已加载的页面暂无匹配，请加载更多或换源。' : `${isFetching ? '正在补充影片 · ' : ''}已加载的${channel === '按片源' ? '影片' : channel} · 匹配 ${found.length} / ${rows.length} 部`}</p>
     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
       {found.map(item => <DoubanCard key={item.vodId} item={{ title: item.name, cover: item.pic || '' }}
         onClick={() => onPick({ ...item, sourceName: source.name, sourceKey: source.key, isAdult: source.isAdult })} />)}

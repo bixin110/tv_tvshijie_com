@@ -410,7 +410,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
   }, [volumeBoost]);
 
   return (
-    <div className="relative w-full h-full">
+    <div className="relative isolate w-full h-full">
       <div ref={containerRef} className="w-full h-full" />
       {/* 起播前的品牌占位图 */}
       {showPoster && !error && (

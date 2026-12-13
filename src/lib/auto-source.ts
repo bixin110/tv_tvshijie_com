@@ -1,9 +1,11 @@
+import { sameFilm } from './switch-search';
+
 export function canResumeOn(candidate: {
   source: { key: string }; result: { name: string; year?: string };
   ok?: boolean; episodes?: number; hasEpisode?: boolean;
 }, title: string, year: string | undefined, index: number, excluded: ReadonlySet<string>) {
   return Boolean(title.trim() && title !== '未知视频' && candidate.ok && candidate.hasEpisode &&
-    candidate.result.name.trim() === title.trim() && !excluded.has(candidate.source.key) &&
+    sameFilm(candidate.result.name, title) && !excluded.has(candidate.source.key) &&
     (!year || !candidate.result.year || year === candidate.result.year) &&
     index >= 0 && (candidate.episodes ?? 0) > index);
 }

@@ -596,7 +596,7 @@ export function PlayerShell({
       volume: 0.8,
       autoplay: true,
       pip: true,
-      autoMini: true,
+      autoMini: !touchPointer && !window.matchMedia('(max-width: 1023px), (pointer: coarse)').matches,
       screenshot: true,
       setting: true,
       playbackRate: true,
@@ -1006,6 +1006,24 @@ export function PlayerShell({
     el?.addEventListener('touchmove', onTouchMove, { passive: false });
     el?.addEventListener('contextmenu', onContextMenu);
 
+    // Some upstreams leave the connection open indefinitely without emitting a media error.
+    let stalledSince = 0;
+    let previousTime = -1;
+    const watchdog = window.setInterval(() => {
+      const video = art.video as HTMLVideoElement;
+      const time = video.currentTime;
+      if (document.hidden || video.paused || video.ended || video.seeking ||
+          video.readyState >= 3 || time !== previousTime) {
+        stalledSince = 0;
+      } else if (!stalledSince) {
+        stalledSince = performance.now();
+      } else if (performance.now() - stalledSince >= 20000) {
+        stalledSince = 0;
+        propsRef.current.onRequestSwitchSource?.('持续缓冲');
+      }
+      previousTime = time;
+    }, 1000);
+
     // 卸载与页面隐藏时保存进度
     const saveOnHide = () => {
       if (document.visibilityState === 'hidden' && !endedRef.current) {
@@ -1015,6 +1033,7 @@ export function PlayerShell({
     document.addEventListener('visibilitychange', saveOnHide);
 
     return () => {
+      window.clearInterval(watchdog);
       // 卸载前刷一次最终进度，避免丢失最后几秒。
       // 已自然播完的集数不回写，避免覆盖 onEnded 里清除的「已看完」记录
       if (!endedRef.current) {
@@ -1138,7 +1157,7 @@ export function PlayerShell({
   }, [adFilter]);
 
   return (
-    <div className="relative w-full h-full">
+    <div className="relative isolate w-full h-full">
       <div ref={containerRef} className="w-full h-full" style={{ WebkitTouchCallout: 'none' }} />
       {showPoster && !error && (
         <div

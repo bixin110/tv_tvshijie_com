@@ -114,6 +114,9 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
   const favSet = useMemo(() => new Set(liveFavorites), [liveFavorites]);
   const pinFavorite = useCallback((url: string) => {
     useAppStore.setState(s => ({ liveFavorites: [url, ...s.liveFavorites.filter(value => value !== url)] }));
+    setView('fav');
+    setKeyword('');
+    setAliveFilter('off');
     setSortMode('default');
     listRef.current?.scrollTo({ top: 0 });
   }, []);
@@ -340,7 +343,7 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
       </div>
 
       {view === 'fav' && <div className="px-3 pb-2 text-xs flex justify-between">
-        <span className="text-muted">点击星标取消收藏</span>
+        <span className="text-muted">点「置顶」调整收藏顺序</span>
         <button className="text-accent disabled:opacity-50" disabled={isProbing || !matched.length}
           onClick={() => void probe(matched, true)}>复测收藏</button>
       </div>}
@@ -384,11 +387,11 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
       <div className="flex items-center gap-1.5 px-3 pb-2 shrink-0 flex-wrap">
         <button
           className="btn-ghost btn-sm"
-          disabled={isProbing || filtered.length === 0}
-          onClick={() => void probe(filtered, aliveFilter === 'failed')}
+          disabled={isProbing || (aliveFilter === 'failed' ? !matched.length : !filtered.length)}
+          onClick={() => void probe(aliveFilter === 'failed' && !filtered.length ? matched : filtered, aliveFilter === 'failed' && filtered.length > 0)}
           title="探测当前列表频道是否可播（分片级校验；量大时自动分批排队跑完，结果 6 小时内有效）"
         >
-          {aliveFilter === 'failed' ? '重新检测' : '检测频道'}
+          {aliveFilter === 'failed' && filtered.length ? '复测失效' : '检测频道'}
         </button>
         {/* 同一操作位按时机切换：测活中=取消（保留已完成结果）；空闲且有结果=清除全部 */}
         {isProbing ? (
@@ -421,8 +424,7 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
         {probeHint && (
           <span className="text-[10px] text-faint">{probeHint}</span>
         )}
-        {probeResults.size > 0 && !isProbing && (
-          <>
+        <>
             <button
               className={cn(
                 'shrink-0 px-2 py-0.5 rounded-full text-[10px] whitespace-nowrap transition-colors border',
@@ -447,12 +449,11 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
             >
               可播 {aliveCounts.ok}
             </button>
-            <button aria-pressed={aliveFilter === 'failed'} className="text-xs text-danger aria-pressed:underline"
+            <button aria-pressed={aliveFilter === 'failed'} className="text-xs rounded-full px-2 py-1 border border-line text-danger aria-pressed:bg-danger/15"
               onClick={() => setAliveFilter(v => v === 'failed' ? 'off' : 'failed')}>
               疑似失效 {aliveCounts.failed}
             </button>
           </>
-        )}
       </div>
 
       {/* 频道/分组列表（容器可聚焦，↑↓/Enter 光标导航） */}
@@ -468,7 +469,7 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
             variant="plain"
             className="!py-10"
             title={
-              view === 'fav'
+              aliveFilter === 'failed' ? '暂无疑似失效频道，点击检测频道可更新结果' : view === 'fav'
                 ? '暂无收藏频道，点击频道右侧星标即可收藏'
                 : view === 'recent'
                   ? '暂无观看记录'
@@ -518,7 +519,7 @@ export function LiveChannelList({ channels, groups, currentUrl, onSelect, onFilt
                       imageProxyMode={imageProxyMode}
                       customProxy={customImageProxy}
                       onSelect={onSelect}
-                      onPin={view === 'fav' ? pinFavorite : undefined}
+                      onPin={favSet.has(row.channel.url) ? pinFavorite : undefined}
                       onRemoveRecent={view === 'recent' ? removeRecent : undefined}
                     />
                   )}

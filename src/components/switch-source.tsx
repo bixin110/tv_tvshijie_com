@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { sameFilm, searchAlternatives } from '@/lib/switch-search';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client-api';
 import type { SourceConfig, SearchResultItem } from '@/lib/types';
@@ -55,6 +57,7 @@ export function SwitchSourceModal({
   currentIndex: number;
   onClose: () => void;
 }) {
+  const queryClient = useQueryClient();
   const store = useAppStore();
   const router = useRouter();
   const { toast } = useToast();
@@ -110,51 +113,63 @@ export function SwitchSourceModal({
     const controller = new AbortController();
     let cancelled = false;
 
-    (async () => {
-      // 1) 并行搜索所有选中源
-      setPhase('searching');
-      try {
-        const { list } = await api.search(currentTitle, sources, store.yellowFilter, { signal: controller.signal });
-        if (cancelled) return;
-
-        // 匹配口径：优先完全同名，其次名称以标题开头（兼容「小偷 HD」「小偷[电影解说]」这类修饰名）。
-        // 都没有则不展示该源——不再兜底取搜索第一条，避免把搜到的其他影片（如搜「小偷」
-        // 命中的《宝贝 小偷与大盗》）误当成换源目标。
-        const title = currentTitle.trim();
-        const matched: Candidate[] = [];
-        for (const s of sources) {
-          const hits = list.filter((r) => r.sourceKey === s.key);
-          const exact =
-            hits.find((r) => (r.name || '').trim() === title) ??
-            hits.find((r) => (r.name || '').trim().startsWith(title));
-          if (exact) matched.push({ source: s, result: exact });
-        }
-
-        // 2) 并发测速（详情接口耗时）并获取集数
-        setPhase('testing');
-        await Promise.all(
-          matched.map(async (c) => {
-            const r = await api.detailSpeed(c.result.vodId, c.source, controller.signal);
-            if (cancelled) return;
-            c.ok = r.ok;
-            c.ms = r.ms;
-            c.episodes = r.detail?.episodes.length ?? 0;
-            c.hasEpisode = Boolean(r.detail?.episodes[currentIndex]);
-            c.error = r.ok ? undefined : r.error;
-          })
-        );
-        if (cancelled) return;
-        setCandidates(matched);
-        setPhase('done');
-      } catch (err) {
-        // 主动中止不算失败，不提示
-        const aborted = err instanceof DOMException && err.name === 'AbortError';
-        if (!cancelled && !aborted) {
-          toast(err instanceof Error ? err.message : '换源搜索失败', 'error');
-          setPhase('done');
-        }
+    const title = currentTitle.trim();
+    const pending: Candidate[] = [];
+    const seen = new Set<string>();
+    const byKey = new Map(sources.map(s => [s.key, s]));
+    let running = 0, finished = false;
+    function drain() {
+      if (cancelled) return;
+      while (pending.length && running < 4) {
+        const c = pending.shift()!;
+        running++;
+        void api.detailSpeed(c.result.vodId, c.source, controller.signal).then(r => {
+          if (cancelled) return;
+          const episodes = r.detail?.episodes ?? [];
+          if (episodes.length && r.detail) {
+            queryClient.setQueryData(['detail', c.source.key, c.result.vodId, c.source.url], r.detail);
+          }
+          setCandidates(prev => [...prev, { ...c, ok: r.ok && episodes.length > 0,
+            ms: r.ms, episodes: episodes.length, hasEpisode: Boolean(episodes[currentIndex]),
+            error: r.ok ? undefined : r.error }]);
+        }).finally(() => { running--; drain(); });
       }
-    })();
+      if (finished && !running) setPhase('done');
+    }
+    function accept(items: SearchResultItem[], cached = false) {
+      if (cancelled) return;
+      for (const result of items) {
+        const source = byKey.get(result.sourceKey);
+        if (!source || (result.sourceUrl && result.sourceUrl !== source.url)) continue;
+        const exact = sameFilm(result.name, title);
+        if (!exact && (cached || !result.name.trim().startsWith(title))) continue;
+        const key = source.key + ':' + result.vodId;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const c = { source, result };
+        if (exact) pending.unshift(c);
+        else pending.push(c);
+      }
+      drain();
+    }
+    setPhase('searching');
+    setCandidates([]);
+    setSelectedKey('');
+    for (const [key, data] of queryClient.getQueriesData<{ list: SearchResultItem[] }>({ queryKey: ['search'] })) {
+      if (key[3] === store.yellowFilter && data?.list) accept(data.list, true);
+    }
+    void searchAlternatives(sources, controller.signal, async (batch, publish) => {
+      const response = await api.search(title.slice(0, 100), batch, store.yellowFilter, {
+        signal: controller.signal, onSource: result => publish(result.list),
+      });
+      return response.list;
+    }, accept).then(failures => {
+      if (cancelled) return;
+      finished = true;
+      if (failures) toast('部分片源请求失败，已保留其他结果', 'warning');
+      setPhase('testing');
+      drain();
+    });
 
     return () => {
       cancelled = true;
@@ -163,7 +178,7 @@ export function SwitchSourceModal({
       retestAbortRef.current?.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTitle, store.yellowFilter]);
+  }, [currentTitle, currentIndex, store.yellowFilter, sources.length, queryClient]);
 
   const { qualities, probing, progress, probe, retry } = useQualityProbe(sources);
 
@@ -253,7 +268,7 @@ export function SwitchSourceModal({
       return;
     }
     const targetIndex = currentIndex < c.episodes ? currentIndex : 0;
-    if (targetIndex === currentIndex && (!year || !c.result.year || year === c.result.year) && c.result.name.trim() === currentTitle.trim()) onTransfer(c.source.key, c.result.vodId);
+    if (targetIndex === currentIndex && (!year || !c.result.year || year === c.result.year) && sameFilm(c.result.name, currentTitle)) onTransfer(c.source.key, c.result.vodId);
     onClose(); // 先关闭面板，避免路由参数变化后弹窗残留旧数据
     const navigate = automatic ? router.replace : router.push;
     navigate(
@@ -261,7 +276,7 @@ export function SwitchSourceModal({
         sourceKey: c.source.key,
         vodId: c.result.vodId,
         index: targetIndex,
-        title: automatic ? currentTitle : c.result.name || currentTitle,
+        title: sameFilm(c.result.name, currentTitle) ? currentTitle : c.result.name || currentTitle,
         sourceUrl: c.source.url,
         detail: c.source.detail,
       })
@@ -270,9 +285,11 @@ export function SwitchSourceModal({
 
   const handled = useRef(false);
   useEffect(() => {
-    if (!auto || phase !== 'done' || handled.current) return;
-    handled.current = true;
+    if (!auto || handled.current) return;
+
     const best = sorted.find(c => canResumeOn(c, currentTitle, year, currentIndex, auto));
+    if (!best && phase !== 'done') return;
+    handled.current = true;
     if (!best) {
       toast('没有匹配当前集的备用源，请手动选择', 'warning');
       return;
@@ -306,7 +323,7 @@ export function SwitchSourceModal({
             </h2>
             <p className="text-xs text-faint">
               {auto && phase !== 'done' && '自动换源 · 关闭可取消 · '}{phase === 'searching'
-                ? '正在搜索各资源...'
+                ? '正在分批搜索 · 已检测 ' + sorted.length + ' 个资源'
                 : phase === 'testing'
                   ? '正在测试详情接口响应时间...'
                   : `共 ${sorted.length} 个来源 · ${sorted.filter((c) => c.ok).length} 个可用`}
@@ -331,7 +348,7 @@ export function SwitchSourceModal({
 
         {/* 内容区独占剩余高度并自己滚动：标题与拖拽条始终可见，不随内容滚走 */}
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
-        {phase !== 'done' ? (
+        {phase !== 'done' && !sorted.length ? (
           <LoadingState label={phase === 'searching' ? '搜索各资源中...' : '测速中...'} />
         ) : sorted.length === 0 ? (
           <EmptyState variant="plain" title="其他点播源未找到同名资源" />
@@ -426,9 +443,10 @@ export function SwitchSourceModal({
                         <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-accent/15 text-accent">播放中</span>
                       )}
                     </div>
+                    <p className="mt-1 text-xs text-muted truncate">{c.result.name} {c.result.year}</p>
                     <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-[16rem]">
                       <div className="rounded-md bg-chip px-2 py-1.5">
-                        <div className="text-[10px] text-faint">速度</div>
+                        <div className="text-[10px] text-faint">详情响应</div>
                         <div
                           className={cn(
                             'text-xs font-medium tabular-nums',

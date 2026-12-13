@@ -30,8 +30,9 @@ export async function POST(req: Request) {
     if (!Array.isArray(data.list)) throw new Error();
     const rows = parseSearchList(data, { key: '', name: '', url }).map((item, i) => {
       const row = data.list[i];
-      return { ...item, year: String(row.vod_year ?? ''), genre: String(row.vod_class || ''),
-        cast: [row.vod_actor, row.vod_director].filter(Boolean).join(',') };
+      return { ...item, area: String(row.vod_area || row.area || row.vod_region || ''),
+        year: String(row.vod_year || row.year || row.vod_pubdate || ''), genre: String(row.vod_class || row.genre || ''),
+        cast: [row.vod_actor || row.actor, row.vod_director || row.director].filter(Boolean).join(',') };
     });
     return Response.json({ rows: filterAdultResults(rows, filter !== false), more: rows.length > 0 && page < Number(data.pagecount) });
   } catch {
