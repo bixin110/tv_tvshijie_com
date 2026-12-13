@@ -125,3 +125,7 @@ describe('checkRateLimit', () => {
     expect(checkRateLimit('1.2.3.4')).toBe(true);
   });
 });
+
+it('rejects invalid cookie encoding without throwing', () => {
+  expect(sessionFromCookieHeader(`${SESSION_COOKIE}=%`)).toBe(false);
+});

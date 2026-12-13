@@ -163,13 +163,16 @@ export async function handleProxyRequest(req: Request, targetUrl: string): Promi
     if (v) outHeaders.set(name, v);
   }
   // fetch 会自动解压，转发时必须去掉长度相关头避免浏览器二次解压
-  // 图片基本不变：仅在浏览器长缓存（分片 / key 仍保守 1 小时）
+  // 图片保留浏览器私有缓存。鉴权媒体与密钥禁止缓存。
   outHeaders.set(
     'Cache-Control',
-    !response.ok ? 'no-store' : contentType.startsWith('image/')
-      ? 'private, max-age=2592000, stale-while-revalidate=86400' : 'public, max-age=3600'
+    !response.ok ? 'no-store' : contentType.startsWith('image/') && !contentType.includes('svg')
+      ? 'private, max-age=2592000, stale-while-revalidate=86400' : 'private, no-store'
   );
+
   outHeaders.set('Access-Control-Allow-Origin', '*');
+  outHeaders.set('Content-Security-Policy', "sandbox; default-src 'none'");
+  outHeaders.set('X-Content-Type-Options', 'nosniff');
 
   return new NextResponse(response.body, {
     status: response.status,
@@ -260,6 +263,9 @@ export async function handleLiveStreamRequest(req: Request, targetUrl: string): 
   outHeaders.set('Content-Type', ct);
   outHeaders.set('Cache-Control', 'no-store, no-transform');
   outHeaders.set('X-Accel-Buffering', 'no');
+
+  outHeaders.set('Content-Security-Policy', "sandbox; default-src 'none'");
+  outHeaders.set('X-Content-Type-Options', 'nosniff');
 
   return new NextResponse(response.body, {
     status: response.status,

@@ -1,3 +1,4 @@
+import { guardBrowserMutation } from '@/lib/api-guard';
 import { validCaptcha } from '@/lib/captcha';
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE, checkRateLimit, sessionFromCookieHeader, signSession, checkPassword, clearRateLimit, isPasswordConfigured } from '@/lib/auth';
@@ -5,6 +6,8 @@ import { SESSION_COOKIE, checkRateLimit, sessionFromCookieHeader, signSession, c
 export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
+  const denied = guardBrowserMutation(req);
+  if (denied) return denied;
   if (!isPasswordConfigured()) {
     return NextResponse.json(
       { success: false, error: '服务器未设置 PASSWORD 环境变量，请联系管理员配置' },
@@ -65,7 +68,9 @@ export async function GET(req: Request) {
 }
 
 /** DELETE：登出 */
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  const denied = guardBrowserMutation(req);
+  if (denied) return denied;
   const res = NextResponse.json({ success: true });
   res.cookies.set(SESSION_COOKIE, '', { httpOnly: true, maxAge: 0, path: '/' });
   return res;

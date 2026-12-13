@@ -1,6 +1,5 @@
 import { isProxiedUri, PROXY_BASE } from './m3u8';
 import { parseM3u8Playlist, type ParsedPlaylist } from './m3u8-parse';
-import { StreamingTransmuxer } from './mp4-transmuxer';
 
 /**
  * 整集离线下载：
@@ -199,7 +198,7 @@ async function runStreamingJob(ctx: {
   const { parsed, format, aesKey, target, pause, signal, total, report } = ctx;
   // MP4 转封装同样是流式的：push 一片立刻产出 fMP4 片段写出，无需聚合整集
   const transmuxer =
-    format === 'MP4' ? new StreamingTransmuxer(target, { durationSeconds: parsed.totalDuration }) : undefined;
+    format === 'MP4' ? new (await import('./mp4-transmuxer')).StreamingTransmuxer(target, { durationSeconds: parsed.totalDuration }) : undefined;
   for (let i = 1; i <= total; i++) {
     if (signal.aborted) return;
     await pause.waitIfPaused();
@@ -367,7 +366,7 @@ export async function runDownloadJob(opts: DownloadJobOptions): Promise<void> {
   if (format === 'MP4') {
     // 传入整集时长：mux.js 恒把 moov 时长写成 0xFFFFFFFF（timescale 90000
     // → 播放器显示 13:15:21），必须在写出 initSegment 前回填真实值
-    const transmuxer = new StreamingTransmuxer(target, { durationSeconds: parsed.totalDuration });
+    const transmuxer = new (await import('./mp4-transmuxer')).StreamingTransmuxer(target, { durationSeconds: parsed.totalDuration });
     for (let i = 1; i <= total; i++) {
       if (jobSignal.aborted) return;
       await pause.waitIfPaused();

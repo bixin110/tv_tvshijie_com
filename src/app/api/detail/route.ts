@@ -45,7 +45,7 @@ export async function GET(req: Request) {
     // 详情页根地址：显式 detail 优先，其次 baseUrl 参数，最后用接口地址的 origin 推导
     // （Apple CMS 的详情页通常与接口同域）。脏 URL 会让 new URL 抛错，由外层 catch 兜底
     const detailRoot = (source.detail || baseUrl || new URL(source.url).origin).replace(/\/+$/, '');
-    const cacheKey = `detail:${source.url}|${detailRoot}|${id}`;
+    const cacheKey = `detail:${JSON.stringify([source.key, source.name, source.url, detailRoot, id])}`;
     const cached = getCache<VideoDetail>(cacheKey);
     if (cached) {
       return NextResponse.json(cached);
@@ -61,7 +61,7 @@ export async function GET(req: Request) {
 
     // 1) 标准列表接口
     const api = `${source.url.replace(/\/+$/, '')}${source.url.includes('?') ? '&' : '?'}ac=videolist&ids=${encodeURIComponent(id)}`;
-    const res = await fetchUpstream(api, { timeoutMs: 10000, headers: cmsRequestHeaders() });
+    const res = await fetchUpstream(api, { timeoutMs: 10000, signal: req.signal, headers: cmsRequestHeaders() });
     if (res.ok) {
       const data = await res.json();
       try {
@@ -84,6 +84,7 @@ export async function GET(req: Request) {
       const detailUrl = `${detailRoot}/index.php/vod/detail/id/${id}.html`;
       const detailRes = await fetchUpstream(detailUrl, {
         timeoutMs: 10000,
+        signal: req.signal,
         headers: { 'User-Agent': cmsRequestHeaders()['User-Agent'] },
       });
       if (detailRes.ok) {

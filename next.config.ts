@@ -19,6 +19,18 @@ const nextConfig: NextConfig = {
   // 本地 next start 在 standalone 模式下不受支持，故按环境切换
   output: process.env.DOCKER_BUILD === '1' ? 'standalone' : undefined,
   reactStrictMode: true,
+  async headers() {
+    return [
+      {
+        source: '/api/:path*',
+        headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }],
+      },
+      ...['/api/auth', '/api/captcha'].map(source => ({
+        source,
+        headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+      })),
+    ];
+  },
   webpack(config, { isServer, webpack }) {
     if (isServer && process.env.LIBRETV_WORKER_BUILD === '1') {
       const network = path.resolve(process.cwd(), 'cloudflare/network.mjs');

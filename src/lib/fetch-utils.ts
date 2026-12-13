@@ -161,6 +161,7 @@ export async function fetchUpstreamWithMeta(url: string, options: FetchOptions =
     : timeoutSignal;
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    signal.throwIfAborted();
     try {
       if (!safeRedirects && process.env.LIBRETV_WORKER_BUILD !== '1') {
         // 这条快捷路径不经过 fetchWithSafeRedirects 的逐跳预检，原本只靠连接层
