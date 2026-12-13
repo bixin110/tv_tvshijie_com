@@ -541,7 +541,7 @@ function WatchContent() {
           auto={autoTargets}
           year={detailQuery.data?.videoInfo?.year}
           onTransfer={(source, id) => {
-            const seconds = playerApiRef.current?.getCurrentTime() || 0;
+            const seconds = playerApiRef.current?.getResumeTime() || 0;
             const key = progressKeyOf(sourceKey, vodId, currentIndex);
             const previous = transfer.current?.key === key ? transfer.current :
               lastPosition.current.key === key ? lastPosition.current : null;
@@ -549,6 +549,11 @@ function WatchContent() {
               key: progressKeyOf(source, id, currentIndex),
               seconds: seconds > 1 ? seconds : previous?.seconds ?? 0,
             };
+            // 路由切换时即使页面重新挂载，也能从目标源的同集记录恢复。
+            const duration = playerApiRef.current?.getDuration() ?? 0;
+            if (transfer.current.seconds > 1 && Number.isFinite(duration) && duration > 0) {
+              void saveProgress(source, id, currentIndex, transfer.current.seconds, duration).catch(() => {});
+            }
           }}
           currentTitle={videoTitle}
           currentSourceKey={sourceKey}

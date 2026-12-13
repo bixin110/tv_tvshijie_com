@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { canResumeOn, segmentMbps } from './auto-source';
+import { canResumeOn, resumeSeconds, segmentMbps } from './auto-source';
 import { matchesAlive } from './live-channel-filter';
 
 const source = { source: { key: 'b' }, result: { name: '测试', year: '2025' }, episodes: 3, ok: true, hasEpisode: true };
@@ -22,4 +22,11 @@ it('never calls untested channels failed', () => {
   expect(matchesAlive(undefined, 'failed')).toBe(false);
   expect(matchesAlive({ ok: false }, 'failed')).toBe(true);
   expect(matchesAlive({ ok: true }, 'failed')).toBe(false);
+});
+
+it('keeps progress across repeated media resets and respects a backward seek', () => {
+  let position = 0;
+  for (const t of [360, 125.5, 0, NaN, Infinity, 0.5]) position = resumeSeconds(t, position);
+  expect(position).toBe(125.5);
+  expect(resumeSeconds(0, 0)).toBe(0);
 });

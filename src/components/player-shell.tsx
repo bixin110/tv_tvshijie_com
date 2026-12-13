@@ -1,5 +1,5 @@
 'use client';
-import { segmentMbps } from '@/lib/auto-source';
+import { resumeSeconds, segmentMbps } from '@/lib/auto-source';
 
 import { useEffect, useRef, useState } from 'react';
 import Artplayer from 'artplayer';
@@ -47,6 +47,7 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /** 暴露给播放页的读取接口：「记录当前」需要比 5s 节流进度回调更精确的位置 */
 export interface PlayerSkipApi {
+  getResumeTime(): number;
   getCurrentTime(): number;
   getDuration(): number;
   /** 跳转到指定位置（「试跳」/标记片段起点用） */
@@ -189,6 +190,7 @@ export function PlayerShell({
   // 起播阶段的 video 元素级错误允许自愈重试一次（重建 hls/MSE）
   const videoErrorRetryUsedRef = useRef(false);
   // 进度恢复每集只执行一次（MANIFEST_PARSED 可能因代理回退再次触发）
+  const checkpoint = useRef(0);
   const restoredRef = useRef(false);
   // 同集内重建播放链路（广告过滤开关）时用当前播放头覆盖 DB/URL 里的旧进度，
   // 避免切开关就跳回 ?position= 或 5s 节流前的位置。
@@ -407,6 +409,7 @@ export function PlayerShell({
         let prefetchAnchor = video.currentTime;
         if (saved > 1 && Number.isFinite(currentDuration) && saved < currentDuration - 2) {
           if (artRef.current) artRef.current.currentTime = saved;
+          checkpoint.current = saved;
           prefetchAnchor = saved;
           showHint(`已从 ${formatTime(saved)} 继续播放`);
         }
@@ -438,6 +441,11 @@ export function PlayerShell({
    * 注意：不销毁 ArtPlayer，只重建播放链路，从而保留网页全屏等播放器状态。
    */
   const setupHls = (video: HTMLVideoElement, mediaUrl: string, allowProxyFallback: boolean) => {
+    if (restoredRef.current) {
+      const seconds = resumeSeconds(video.currentTime, checkpoint.current);
+      restoreOverrideRef.current = seconds > 1 ? seconds : null;
+      restoredRef.current = false;
+    }
     restoreCleanupRef.current?.();
     restoreCleanupRef.current = null;
     hlsRef.current?.destroy();
@@ -551,6 +559,7 @@ export function PlayerShell({
     // 跳过片段按集重置：上一集已处理过不意味新一集也处理过
     handledSegmentsRef.current.clear();
     suppressedAutoRef.current.clear();
+    checkpoint.current = 0;
     lastSampleRef.current = 0;
     endedRef.current = false;
     updateSkipPrompt(null);
@@ -585,6 +594,7 @@ export function PlayerShell({
     endedRef.current = false;
     handledSegmentsRef.current.clear();
     suppressedAutoRef.current.clear();
+    checkpoint.current = 0;
     lastSampleRef.current = 0;
 
     let lastSave = 0;
@@ -699,6 +709,7 @@ export function PlayerShell({
 
     // 播放页「记录当前」需要精确时间：不能依赖 5s 节流的 onTimeUpdate
     propsRef.current.onPlayerApi?.({
+      getResumeTime: () => resumeSeconds(art.currentTime, checkpoint.current),
       getCurrentTime: () => {
         const current = artRef.current?.currentTime;
         return typeof current === 'number' && Number.isFinite(current) ? current : 0;
@@ -775,6 +786,9 @@ export function PlayerShell({
       setError('视频播放失败，请尝试其他视频源');
     });
     art.on('video:timeupdate', () => {
+      if (restoredRef.current && !art.video.error) {
+        checkpoint.current = resumeSeconds(art.currentTime, checkpoint.current);
+      }
       const now = Date.now();
       if (now - lastSave > 5000) {
         lastSave = now;

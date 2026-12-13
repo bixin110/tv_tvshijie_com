@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { createPortal } from 'react-dom';
-import { useRouter } from 'next/navigation';
 
 type SafariVideo = HTMLVideoElement & {
   webkitPresentationMode?: string;
@@ -12,7 +11,6 @@ type SafariVideo = HTMLVideoElement & {
 };
 
 export function PicturePlayer({ enabled, children, label, page }: { enabled: boolean; children: ReactNode; label: string; page: string }) {
-  const router = useRouter();
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => {
     document.title = [label, page, '良家影视'].filter(Boolean).join(' | ');
@@ -84,23 +82,6 @@ export function PicturePlayer({ enabled, children, label, page }: { enabled: boo
           <rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/>
         </svg>
       </button>, host)}
-    {host?.closest('.art-video-player') && createPortal(
-      <div className="play-heading" onClick={e => e.stopPropagation()}>
-        <button type="button" aria-label="返回" className="w-11 h-11 shrink-0 grid place-items-center"
-          onClick={() => {
-            if (document.fullscreenElement) { void document.exitFullscreen(); return; }
-            const player = host.closest('.art-video-player');
-            if (player?.classList.contains('art-fullscreen-web')) {
-              player.querySelector<HTMLElement>('.art-control-fullscreenWeb')?.click();
-              return;
-            }
-            if (history.length > 1) router.back();
-            else router.push('/');
-          }}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M15 5l-7 7 7 7"/></svg>
-        </button>
-        <span className="truncate font-medium">{label || page}</span>
-      </div>, host.closest('.art-video-player')!)}
     {message && <span role="status" className="text-xs text-muted">{message}</span>}
   </>;
 }
