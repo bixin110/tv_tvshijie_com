@@ -258,7 +258,7 @@ body {
 
 /* X5 can stretch its native video layer to the element's box. Size that box to the source ratio. */
 .art-video-player video.art-video[x5-video-player-type="h5-page"] {
-  width: var(--qq-video-width, 100%) !important;
-  height: var(--qq-video-height, 100%) !important;
+  width: var(--qq-video-width, 0px) !important;
+  height: var(--qq-video-height, 0px) !important;
   margin: auto !important;
 }

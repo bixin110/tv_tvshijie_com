@@ -17,7 +17,7 @@ export function attachQqVideoFit(video: HTMLVideoElement, frame: HTMLElement) {
     video.style.setProperty('--qq-video-width', `${videoWidth * scale}px`);
     video.style.setProperty('--qq-video-height', `${videoHeight * scale}px`);
   };
-  const events = ['loadedmetadata', 'resize', 'playing', 'emptied'];
+  const events = ['loadedmetadata', 'loadeddata', 'canplay', 'resize', 'playing', 'emptied'];
   events.forEach(event => video.addEventListener(event, sync));
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(sync);
   observer?.observe(frame);
