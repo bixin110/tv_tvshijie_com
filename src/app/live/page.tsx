@@ -1,5 +1,5 @@
 'use client';
-import { FloatPlayer } from '@/components/float-player';
+import { PicturePlayer } from '@/components/picture-player';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -239,7 +239,7 @@ function LiveContent() {
           {/* 主栏：播放器 + 信息条 + 节目单 */}
           <div className="min-w-0">
             <div>
-              <FloatPlayer enabled={Boolean(currentUrl)}>
+              <PicturePlayer enabled={Boolean(currentUrl)}>
               {currentUrl ? (
                 <LivePlayer
                   url={currentUrl}
@@ -262,7 +262,7 @@ function LiveContent() {
                   </p>
                 </div>
               )}
-              </FloatPlayer>
+              </PicturePlayer>
             </div>
 
             {/* 频道信息条 */}

@@ -1,5 +1,5 @@
 'use client';
-import { FloatPlayer } from '@/components/float-player';
+import { PicturePlayer } from '@/components/picture-player';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -363,7 +363,7 @@ function WatchContent() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_clamp(300px,23vw,460px)] gap-4">
           <div className="contents lg:block">
             <div ref={playerFrameRef}>
-              <FloatPlayer enabled={Boolean(currentUrl)}>
+              <PicturePlayer enabled={Boolean(currentUrl)}>
               {currentUrl ? (
                 <PlayerShell
                   onRequestSwitchSource={requestFallback}
@@ -410,7 +410,7 @@ function WatchContent() {
                   )}
                 </div>
               )}
-              </FloatPlayer>
+              </PicturePlayer>
             </div>
 
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted flex-wrap">
