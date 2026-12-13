@@ -2,7 +2,6 @@
 import { usePageTitle } from '@/components/use-page-title';
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { RecommendSection } from '@/components/douban-section';
@@ -200,13 +199,8 @@ function HomeContent() {
         )}
 
         {/* 搜索区 */}
-        <section className={cn('flex flex-col items-center', urlQuery ? 'mb-6' : 'mt-8 mb-8 lg:mt-0 lg:mb-5')}>
-          {!urlQuery && (
-            <header className="text-center mb-6 lg:sr-only">
-              <h1 className="text-4xl sm:text-5xl font-bold brand-gradient inline-flex items-center gap-3"><Image src="/liangjia.png" alt="" width={48} height={48} priority />良家影视</h1>
-            </header>
-          )}
-          {urlQuery && <h1 className="sr-only">良家影视 视频搜索</h1>}
+        <section className={cn('flex flex-col items-center', urlQuery ? 'mb-6' : 'mb-6 lg:mb-5')}>
+          <h1 className="sr-only">良家影视{urlQuery ? " 视频搜索" : ""}</h1>
           {/* 定位容器比胶囊宽一圈：浮层按它的宽度对齐，接缝处不会与胶囊边框错位 1px */}
           <div ref={searchHistory.containerRef} className="relative w-full max-w-2xl">
             <form

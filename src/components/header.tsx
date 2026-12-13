@@ -61,9 +61,10 @@ function Toolbar({ channel, searching }: { channel: string | null; searching: bo
     <>
       <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur border-b border-line">
         <div className="site-width min-h-14 lg:min-h-16 py-2 flex flex-wrap items-center gap-2 sm:gap-3">
-          <Link href="/" aria-label="良家影视 首页" className="flex items-center shrink-0">
+          <Link href="/" aria-label="良家影视 首页" className="flex shrink-0 items-center gap-2 whitespace-nowrap lg:mr-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/liangjia.png" alt="良家影视" className="w-7 h-7 rounded-lg" /><span className="hidden lg:inline ml-2 mr-3 font-bold text-xl tracking-wide">良家影视</span>
+            <img src="/liangjia.png" alt="" width={28} height={28} className="rounded-lg" />
+            <span className="brand-gradient text-base font-bold sm:text-lg lg:text-xl">良家影视</span>
           </Link>
           <nav aria-label="一级分类" className="order-last flex w-full min-w-0 gap-1 overflow-x-auto whitespace-nowrap text-sm lg:order-none lg:w-auto lg:flex-1">
             {enabled && channels.filter(c => c !== '按片源').map(c => <Link key={c} prefetch={false} href={`/?channel=${encodeURIComponent(c)}`}
