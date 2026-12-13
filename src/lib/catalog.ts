@@ -10,11 +10,11 @@ export function belongs(channel: Channel, c: { type: string; tag: string }) {
 }
 
 export function matches(channel: Channel, item: Entry) {
-  const type = item.typeName || '';
+  const type = item.typeName || item.genre || '';
   if (channel === '按片源') return true;
   if (/纪录|记录片|纪实/.test(type)) return channel === '纪录片';
   if (/动漫|动画|番剧|国漫/.test(type)) return channel === '动漫';
   if (/综艺|真人秀|晚会/.test(type)) return channel === '综艺';
   if (/剧集|连续剧|(?<!喜)剧$|电视|美剧|泰剧|欧美剧|国产|日韩剧|港台剧|短剧|剧场/.test(type)) return channel === '电视剧';
-  return channel === '电影' && /片|电影|动作|喜剧|剧情|科幻|爱情|恐怖|悬疑|战争|犯罪/.test(type);
+  return channel === '电影' && /片|电影|动作|喜剧|剧情|科幻|爱情|恐怖|悬疑|战争|犯罪|惊悚|冒险|奇幻|灾难|传记/.test(type);
 }

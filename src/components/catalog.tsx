@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { matches, type Channel, type Entry } from '@/lib/catalog';
 import type { SearchResultItem, SourceConfig } from '@/lib/types';
 import { DoubanCard } from './video-card';
@@ -28,17 +28,46 @@ function Results({ source, channel, filter, onPick }: {
   source: SourceConfig; channel: Channel; filter: boolean; onPick: (item: SearchResultItem) => void;
 }) {
   const [values, setValues] = useState(['', '', '', '']);
+  const categories = useQuery({
+    queryKey: ['catalog-types', source.url],
+    enabled: channel !== '按片源', retry: false, staleTime: 3600000,
+    queryFn: async ({ signal }): Promise<Record<string, string>> => {
+      const res = await fetch('/api/catalog', {
+        method: 'POST', signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: source.url, page: 1, categories: true }),
+      });
+      if (!res.ok) return {};
+      return res.json();
+    },
+  });
+  const types = categories.data ?? {};
+  const typeId = channel === '按片源' ? undefined : types[channel] ??
+    (channel === '电视剧' ? types['连续剧'] : types[channel + '片']);
+  const [fallback, setFallback] = useState(false);
+  const selectedType = fallback ? undefined : typeId;
   const query = useInfiniteQuery({
-    queryKey: ['catalog', source.url, filter], initialPageParam: 1, staleTime: 300000, retry: false,
+    enabled: !categories.isLoading,
+    queryKey: ['catalog', source.url, filter, selectedType], initialPageParam: 1, staleTime: 300000, retry: false,
     queryFn: async ({ pageParam, signal }): Promise<{ rows: Entry[]; more: boolean }> => {
       const res = await fetch('/api/catalog', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: source.url, page: pageParam, filter }) });
+        body: JSON.stringify({ url: source.url, page: pageParam, filter, typeId: selectedType }) });
       if (!res.ok) throw new Error();
       return res.json();
     },
     getNextPageParam: (last, pages) => last.more && !pages.slice(0,-1).some(p => p.rows.length && p.rows.map(r => r.vodId).join() === last.rows.map(r => r.vodId).join()) ? pages.length + 1 : undefined,
   });
   const rows = [...new Map(query.data?.pages.flatMap(p => p.rows).filter(r => matches(channel, r) && r.name && r.vodId).map(r => [r.vodId, r])).values()];
+  const { fetchNextPage, isFetching, hasNextPage, isError } = query;
+  const loaded = query.data?.pages.length ?? 0;
+  useEffect(() => {
+    if (categories.isLoading || isFetching || rows.length || channel === '按片源') return;
+    if (selectedType && (loaded || isError)) {
+      setFallback(true);
+    } else if (!isError && hasNextPage && loaded < 4) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
+  }, [categories.isLoading, isFetching, rows.length, channel, selectedType, loaded, isError, hasNextPage, fetchNextPage]);
   const fields = (r: Entry) => [r.genre || r.typeName, r.area, r.year, r.cast].map(v => (v || '').split(/[,，、/|]+/).map(t => t.trim()).filter(Boolean));
   const found = rows.filter(r => fields(r).every((list,i) => !values[i] || list.includes(values[i])));
   return <>
@@ -52,7 +81,7 @@ function Results({ source, channel, filter, onPick }: {
       })}
       <button className="col-span-full justify-self-end px-2 py-1 text-accent" onClick={() => setValues(['','','',''])}>重置</button>
     </div>
-    <p role="status" className="text-xs text-muted mb-4">{query.isLoading ? '正在读取片源…' : `仅筛选已加载的${channel === '按片源' ? '影片' : channel} · 匹配 ${found.length} / ${rows.length} 部`}</p>
+    <p role="status" className="text-xs text-muted mb-4">{categories.isLoading || (isFetching && !rows.length) ? '正在读取片源…' : !rows.length ? '当前片源已加载的页面暂无匹配，请加载更多或换源。' : `仅筛选已加载的${channel === '按片源' ? '影片' : channel} · 匹配 ${found.length} / ${rows.length} 部`}</p>
     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
       {found.map(item => <DoubanCard key={item.vodId} item={{ title: item.name, cover: item.pic || '' }}
         onClick={() => onPick({ ...item, sourceName: source.name, sourceKey: source.key, isAdult: source.isAdult })} />)}
