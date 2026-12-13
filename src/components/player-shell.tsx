@@ -1,4 +1,6 @@
 'use client';
+
+import { attachQqVideoFit, qqVideoAttributes } from '@/lib/qq-video-fit';
 import { HLS_UNSUPPORTED, selectHlsPlayback } from '@/lib/hls-playback';
 
 import { PlayerPoster } from './player-poster';
@@ -609,6 +611,7 @@ export function PlayerShell({
 
     let lastSave = 0;
 
+    const qqAttributes = qqVideoAttributes(navigator.userAgent);
     const art = new Artplayer({
       container: containerRef.current,
       url: initialUrl,
@@ -639,10 +642,7 @@ export function PlayerShell({
       moreVideoAttr: {
         crossOrigin: 'anonymous',
         playsInline: true,
-        // Request inline, page-layer playback on Android QQ Browser's X5 engine.
-        ...(/Android/i.test(navigator.userAgent) && /MQQBrowser/i.test(navigator.userAgent)
-          ? { 'webkit-playsinline': '', 'x5-playsinline': '', 'x5-video-player-type': 'h5-page' }
-          : {}),
+        ...qqAttributes,
       },
       // 上/下集放在播放键右侧：换集是看剧最高频的动作，不该让用户滚回页面下方找按钮
       controls: [
@@ -675,6 +675,9 @@ export function PlayerShell({
       },
     });
     artRef.current = art;
+    const detachQqVideoFit = qqAttributes['x5-video-player-type']
+      ? attachQqVideoFit(art.video, art.template.$player)
+      : undefined;
 
     // 音量放大：起播后（src 已就绪）才挂 Web Audio 增益图，避免空 src / CORS 误判。
     // 默认关闭（设置项 volumeBoost）：不接入时完全不碰音频链路。
@@ -1080,6 +1083,7 @@ export function PlayerShell({
     document.addEventListener('visibilitychange', saveOnHide);
 
     return () => {
+      detachQqVideoFit?.();
       window.clearInterval(watchdog);
       // 卸载前刷一次最终进度，避免丢失最后几秒。
       // 已自然播完的集数不回写，避免覆盖 onEnded 里清除的「已看完」记录
