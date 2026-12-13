@@ -255,10 +255,3 @@ body {
 .art-video-player:is(:fullscreen, .art-fullscreen, .art-fullscreen-web):not(.art-control-show) .art-bottom {
   visibility: hidden;
 }
-
-/* X5 can stretch its native video layer to the element's box. Size that box to the source ratio. */
-.art-video-player video.art-video[x5-video-player-type="h5-page"] {
-  width: var(--qq-video-width, 0px) !important;
-  height: var(--qq-video-height, 0px) !important;
-  margin: auto !important;
-}

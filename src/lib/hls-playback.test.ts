@@ -13,8 +13,3 @@ it('checks both HLS MIME types before reporting lack of support', () => {
   expect(selectHlsPlayback(false, video)).toBe('native');
   expect(selectHlsPlayback(false, { canPlayType: () => '' })).toBe('unsupported');
 });
-
-it('prefers native HLS only when requested and supported', () => {
-  expect(selectHlsPlayback(true, { canPlayType: () => 'maybe' }, true)).toBe('native');
-  expect(selectHlsPlayback(true, { canPlayType: () => '' }, true)).toBe('hls-js');
-});

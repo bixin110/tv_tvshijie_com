@@ -1,6 +1,4 @@
 'use client';
-
-import { applyQqVideoAttributes, attachQqVideoFit, qqVideoAttributes } from '@/lib/qq-video-fit';
 import { HLS_UNSUPPORTED, selectHlsPlayback } from '@/lib/hls-playback';
 
 import { PlayerPoster } from './player-poster';
@@ -205,7 +203,6 @@ export function PlayerShell({
   // timeupdate 续跑预取的游标：必须按集清零，否则会沿用上一集的时间戳推迟首次续跑
   const lastPrefetchEnsureRef = useRef(0);
   // setupHls 可能改走代理形式，video:error 重试要用最近一次的地址
-  const nativeFallbackRef = useRef<(() => void) | null>(null);
   const currentMediaUrlRef = useRef(url);
   // 本集的恢复策略实例：跨直连/代理两级重建共享计数
   const recoveryRef = useRef<PlaybackRecovery | null>(null);
@@ -231,7 +228,7 @@ export function PlayerShell({
   };
 
   // 片段缓存开启时调大 hls.js 自身缓冲，缓冲之外的空窗由预取器补齐
-  const buildHlsConfig = (blockAd: boolean): Partial<HlsConfig> => {
+  const buildHlsConfig = (): Partial<HlsConfig> => {
     const p = propsRef.current;
     const cacheSettings = loadCacheSettings();
     const mobile = window.matchMedia('(pointer: coarse)').matches;
@@ -252,7 +249,7 @@ export function PlayerShell({
       abrEwmaDefaultEstimate: 500_000,
       appendErrorMaxRetry: 5,
       // 组合 loader：广告过滤（blockAd 随设置）+ 片段缓存命中（cacheEnabled）
-      loader: createHlsLoader(Hls, { blockAd }) as unknown as HlsConfig['loader'],
+      loader: createHlsLoader(Hls, { blockAd: p.adFilter }) as unknown as HlsConfig['loader'],
     };
   };
 
@@ -446,8 +443,7 @@ export function PlayerShell({
    * 自动改走同源 cookie 鉴权的 /api/proxy 重试一次。
    * 注意：不销毁 ArtPlayer，只重建播放链路，从而保留网页全屏等播放器状态。
    */
-  const setupHls = (video: HTMLVideoElement, mediaUrl: string, allowProxyFallback: boolean, forceHlsJs = false) => {
-    nativeFallbackRef.current = null;
+  const setupHls = (video: HTMLVideoElement, mediaUrl: string, allowProxyFallback: boolean) => {
     if (restoredRef.current) {
       const seconds = resumeSeconds(video.currentTime, checkpoint.current);
       restoreOverrideRef.current = seconds > 1 ? seconds : null;
@@ -458,13 +454,7 @@ export function PlayerShell({
     hlsRef.current?.destroy();
     hlsRef.current = null;
     currentMediaUrlRef.current = mediaUrl;
-    const directMedia = isNativeMediaUrl(mediaUrl);
-    const hlsJsSupported = !directMedia && Hls.isSupported();
-    const isQqPlayback = video.getAttribute('x5-video-player-type') === 'h5-page';
-    const preferNative = !forceHlsJs && isQqPlayback;
-    // Keep the upstream timeline intact on QQ, including ad-to-content discontinuities.
-    const blockAd = propsRef.current.adFilter && !isQqPlayback;
-    const playback = directMedia ? 'native' : selectHlsPlayback(hlsJsSupported, video, preferNative);
+    const playback = isNativeMediaUrl(mediaUrl) ? 'native' : selectHlsPlayback(Hls.isSupported(), video);
     if (playback === 'unsupported') {
       video.removeAttribute('src');
       video.load();
@@ -474,18 +464,13 @@ export function PlayerShell({
     const triggerRestore = attachRestoreListeners(video, mediaUrl);
 
     if (playback === 'native') {
-      if (hlsJsSupported) {
-        nativeFallbackRef.current = () => setupHls(video, mediaUrl, allowProxyFallback, true);
-      }
-      video.src = !directMedia && blockAd && /^https?:\/\//i.test(mediaUrl)
-        ? `/api/proxy?filterAds=1&url=${encodeURIComponent(mediaUrl)}`
-        : mediaUrl;
+      video.src = mediaUrl;
       video.load();
       video.play().catch(() => {});
       return;
     }
 
-    const hls = new Hls(buildHlsConfig(blockAd));
+    const hls = new Hls(buildHlsConfig());
     hlsRef.current = hls;
     hls.loadSource(mediaUrl);
     hls.attachMedia(video);
@@ -538,7 +523,7 @@ export function PlayerShell({
             (decision.attempt >= 2 || data.details === 'manifestLoadError')
           ) {
             showHint('直连失败，改用代理重试...');
-            setupHls(video, `/api/proxy?url=${encodeURIComponent(mediaUrl)}`, false, true);
+            setupHls(video, `/api/proxy?url=${encodeURIComponent(mediaUrl)}`, false);
             return;
           }
           showHint(`${decision.reason}（第 ${decision.attempt} 次）...`);
@@ -624,7 +609,6 @@ export function PlayerShell({
 
     let lastSave = 0;
 
-    const qqAttributes = qqVideoAttributes(navigator.userAgent);
     const art = new Artplayer({
       container: containerRef.current,
       url: initialUrl,
@@ -655,6 +639,10 @@ export function PlayerShell({
       moreVideoAttr: {
         crossOrigin: 'anonymous',
         playsInline: true,
+        // Request inline, page-layer playback on Android QQ Browser's X5 engine.
+        ...(/Android/i.test(navigator.userAgent) && /MQQBrowser/i.test(navigator.userAgent)
+          ? { 'webkit-playsinline': '', 'x5-playsinline': '', 'x5-video-player-type': 'h5-page' }
+          : {}),
       },
       // 上/下集放在播放键右侧：换集是看剧最高频的动作，不该让用户滚回页面下方找按钮
       controls: [
@@ -682,16 +670,11 @@ export function PlayerShell({
       ],
       customType: {
         m3u8: (video: HTMLVideoElement, mediaUrl: string) => {
-          applyQqVideoAttributes(video, qqAttributes);
           setupHls(video, mediaUrl, true);
         },
       },
     });
     artRef.current = art;
-    applyQqVideoAttributes(art.video, qqAttributes);
-    const detachQqVideoFit = qqAttributes['x5-video-player-type']
-      ? attachQqVideoFit(art.video, art.template.$player)
-      : undefined;
 
     // 音量放大：起播后（src 已就绪）才挂 Web Audio 增益图，避免空 src / CORS 误判。
     // 默认关闭（设置项 volumeBoost）：不接入时完全不碰音频链路。
@@ -807,12 +790,6 @@ export function PlayerShell({
       reportVideoHeight();
     });
     art.on('video:error', () => {
-      const fallback = nativeFallbackRef.current;
-      if (fallback) {
-        showHint('原生播放失败，正在切换播放方式…');
-        fallback();
-        return;
-      }
       mediaHealthyRef.current = false;
       // 起播阶段的 video 元素级错误（MSE/解码偶发失败）：重建一次播放链路自愈，
       // 而不是直接钉死错误遮罩——重建后视频轨重新 append，黑屏有声即可解除
@@ -1103,7 +1080,6 @@ export function PlayerShell({
     document.addEventListener('visibilitychange', saveOnHide);
 
     return () => {
-      detachQqVideoFit?.();
       window.clearInterval(watchdog);
       // 卸载前刷一次最终进度，避免丢失最后几秒。
       // 已自然播完的集数不回写，避免覆盖 onEnded 里清除的「已看完」记录
@@ -1216,7 +1192,7 @@ export function PlayerShell({
   const firstAdFilterRef = useRef(true);
   useEffect(() => {
     if (firstAdFilterRef.current) { firstAdFilterRef.current = false; return; }
-    if (artRef.current && !artRef.current.video.hasAttribute('x5-video-player-type')) {
+    if (artRef.current) {
       // 先把当前播放头落库（5s 节流可能还没写），再用它覆盖 DB/URL 里的旧位置；
       // 用当前实际媒体地址：代理回退生效时切广告过滤不应跳回直连形式
       const current = artRef.current.currentTime;

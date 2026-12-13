@@ -1,6 +1,4 @@
 'use client';
-
-import { applyQqVideoAttributes, attachQqVideoFit, qqVideoAttributes } from '@/lib/qq-video-fit';
 import { HLS_UNSUPPORTED, selectHlsPlayback } from '@/lib/hls-playback';
 
 import { PlayerPoster } from './player-poster';
@@ -327,7 +325,6 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
     const touchPointer = prefersTouchPointer();
     if (touchPointer) Artplayer.CONTROL_HIDE_TIME = TOUCH_CONTROL_HIDE_MS;
 
-    const qqAttributes = qqVideoAttributes(navigator.userAgent);
     const art = new Artplayer({
       container: containerRef.current,
       url,
@@ -355,24 +352,17 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
       moreVideoAttr: { playsInline: true },
       customType: {
         m3u8: (video: HTMLVideoElement) => {
-          applyQqVideoAttributes(video, qqAttributes);
           setupHls(video, url, 'direct');
         },
         flv: (video: HTMLVideoElement) => {
-          applyQqVideoAttributes(video, qqAttributes);
           void setupFlv(video, url, true);
         },
         mp4: (video: HTMLVideoElement) => {
-          applyQqVideoAttributes(video, qqAttributes);
           setupNative(video, url, true);
         },
       },
     });
     artRef.current = art;
-    applyQqVideoAttributes(art.video, qqAttributes);
-    const detachQqVideoFit = qqAttributes['x5-video-player-type']
-      ? attachQqVideoFit(art.video, art.template.$player)
-      : undefined;
     art.on('video:loadedmetadata', () => {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -410,7 +400,6 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
     }, 15000);
 
     return () => {
-      detachQqVideoFit?.();
       disposed = true;
       clearTimeout(startTimer);
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
