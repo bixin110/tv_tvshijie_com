@@ -13,3 +13,12 @@ it('checks both HLS MIME types before reporting lack of support', () => {
   expect(selectHlsPlayback(false, video)).toBe('native');
   expect(selectHlsPlayback(false, { canPlayType: () => '' })).toBe('unsupported');
 });
+
+it('respects the manually selected engine and rejects unsupported modes', () => {
+  const native = { canPlayType: () => 'maybe' as const };
+  const noNative = { canPlayType: () => '' as const };
+  expect(selectHlsPlayback(true, native, 'native')).toBe('native');
+  expect(selectHlsPlayback(true, native, 'hls-js')).toBe('hls-js');
+  expect(selectHlsPlayback(false, native, 'hls-js')).toBe('unsupported');
+  expect(selectHlsPlayback(true, noNative, 'native')).toBe('unsupported');
+});

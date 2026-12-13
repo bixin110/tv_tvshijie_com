@@ -1,5 +1,5 @@
 'use client';
-import { HLS_UNSUPPORTED, selectHlsPlayback } from '@/lib/hls-playback';
+import { HLS_UNSUPPORTED, selectHlsPlayback, supportsNativeHls, type HlsPlaybackMode } from '@/lib/hls-playback';
 
 import { PlayerPoster } from './player-poster';
 import { resumeSeconds, segmentMbps } from '@/lib/auto-source';
@@ -203,6 +203,7 @@ export function PlayerShell({
   // timeupdate 续跑预取的游标：必须按集清零，否则会沿用上一集的时间戳推迟首次续跑
   const lastPrefetchEnsureRef = useRef(0);
   // setupHls 可能改走代理形式，video:error 重试要用最近一次的地址
+  const playbackModeRef = useRef<HlsPlaybackMode>('auto');
   const currentMediaUrlRef = useRef(url);
   // 本集的恢复策略实例：跨直连/代理两级重建共享计数
   const recoveryRef = useRef<PlaybackRecovery | null>(null);
@@ -454,7 +455,7 @@ export function PlayerShell({
     hlsRef.current?.destroy();
     hlsRef.current = null;
     currentMediaUrlRef.current = mediaUrl;
-    const playback = isNativeMediaUrl(mediaUrl) ? 'native' : selectHlsPlayback(Hls.isSupported(), video);
+    const playback = isNativeMediaUrl(mediaUrl) ? 'native' : selectHlsPlayback(Hls.isSupported(), video, playbackModeRef.current);
     if (playback === 'unsupported') {
       video.removeAttribute('src');
       video.load();
@@ -675,6 +676,31 @@ export function PlayerShell({
       },
     });
     artRef.current = art;
+
+    const hlsModes: { mode: HlsPlaybackMode; label: string }[] = [{ mode: 'auto', label: '自动' }];
+    if (supportsNativeHls(art.video)) hlsModes.push({ mode: 'native', label: '浏览器原生 HLS' });
+    if (Hls.isSupported()) hlsModes.push({ mode: 'hls-js', label: 'HLS.js' });
+    art.setting.add({
+      name: 'hls-playback-mode',
+      html: 'HLS 播放方式',
+      tooltip: hlsModes.find(({ mode }) => mode === playbackModeRef.current)?.label ?? '自动',
+      selector: hlsModes.map(({ mode, label }) => ({
+        name: mode,
+        html: label,
+        default: mode === playbackModeRef.current,
+      })),
+      onSelect: item => {
+        const mode = hlsModes.find(option => option.mode === item.name);
+        if (mode && playbackModeRef.current !== mode.mode) {
+          playbackModeRef.current = mode.mode;
+          const originalUrl = propsRef.current.url;
+          if (!isNativeMediaUrl(originalUrl)) {
+            loadEpisode(originalUrl, resumeSeconds(art.currentTime, checkpoint.current));
+          }
+        }
+        return item.html;
+      },
+    });
 
     // 音量放大：起播后（src 已就绪）才挂 Web Audio 增益图，避免空 src / CORS 误判。
     // 默认关闭（设置项 volumeBoost）：不接入时完全不碰音频链路。

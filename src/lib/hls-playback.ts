@@ -1,8 +1,20 @@
 export const HLS_UNSUPPORTED = '当前浏览器不支持 HLS 播放，请尝试其他片源或浏览器。';
 
-export function selectHlsPlayback(hlsJsSupported: boolean, video: Pick<HTMLVideoElement, 'canPlayType'>) {
+export type HlsPlaybackMode = 'auto' | 'native' | 'hls-js';
+
+export function supportsNativeHls(video: Pick<HTMLVideoElement, 'canPlayType'>) {
+  return Boolean(video.canPlayType('application/vnd.apple.mpegurl') ||
+    video.canPlayType('application/x-mpegURL'));
+}
+
+export function selectHlsPlayback(
+  hlsJsSupported: boolean,
+  video: Pick<HTMLVideoElement, 'canPlayType'>,
+  mode: HlsPlaybackMode = 'auto',
+) {
+  if (mode === 'native') return supportsNativeHls(video) ? 'native' : 'unsupported';
+  if (mode === 'hls-js') return hlsJsSupported ? 'hls-js' : 'unsupported';
   if (hlsJsSupported) return 'hls-js';
-  if (video.canPlayType('application/vnd.apple.mpegurl') ||
-      video.canPlayType('application/x-mpegURL')) return 'native';
+  if (supportsNativeHls(video)) return 'native';
   return 'unsupported';
 }
