@@ -720,7 +720,7 @@ function ImagePanel() {
           value={String(store.dataLoadCount)}
           description="每次在首页推荐、搜索和按片源列表中显示的条数"
           onChange={value => store.updateSettings({ dataLoadCount: Number(value) })}
-          options={[10, 20, 30, 40, 50].map(count => ({ value: String(count), label: `${count} 条` }))}
+          options={[10, 20, 30, 40, 50, 100, 200].map(count => ({ value: String(count), label: `${count} 条` }))}
         />
       </div>
     </section>

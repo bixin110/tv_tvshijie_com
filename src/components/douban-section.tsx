@@ -12,7 +12,7 @@ import {
   normalizeDoubanCategories,
 
 } from '@/lib/douban-categories';
-import { mergeRecommendationPages, nextRecommendationOffset } from '@/lib/recommendation-pages';
+import { mergeRecommendationPages, nextRecommendationOffset, RECOMMEND_PAGE_SIZE } from '@/lib/recommendation-pages';
 import { Featured } from './featured';
 import { DoubanCard } from './video-card';
 
@@ -55,7 +55,17 @@ function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean
     queryKey: ['douban-scroll', type, tag, size],
     staleTime: 5 * 60_000,
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => api.douban(type, tag, pageParam, size, signal),
+    queryFn: async ({ pageParam, signal }) => {
+      // The recommendation API accepts at most 50 items per request.
+      const pages = await Promise.all(Array.from(
+        { length: Math.ceil(size / RECOMMEND_PAGE_SIZE) },
+        (_, index) => {
+          const offset = index * RECOMMEND_PAGE_SIZE;
+          return api.douban(type, tag, pageParam + offset, Math.min(size - offset, RECOMMEND_PAGE_SIZE), signal);
+        },
+      ));
+      return { items: mergeRecommendationPages(pages) };
+    },
     getNextPageParam: (last, pages, offset) => limited ? undefined : nextRecommendationOffset(last, pages, offset, size),
     retry: false,
   });
