@@ -64,7 +64,7 @@ const SECONDARY_TABS: Record<PrimaryTab, { id: SecondaryTab; label: string }[]> 
   ],
   prefs: [
     { id: 'playback', label: '播放与过滤' },
-    { id: 'image', label: '封面图加载' },
+    { id: 'image', label: '加载设置' },
     { id: 'home', label: '首页与内容' },
   ],
   data: [{ id: 'io', label: '配置导入导出' }],
@@ -701,10 +701,10 @@ function ImagePanel() {
   };
   return (
     <section>
-      <SectionTitle title="封面图加载" />
+      <SectionTitle title="加载设置" />
       <div className="space-y-2">
         <SelectRow
-          label="加载方式"
+          label="封面图片加载"
           value={mode}
           description={description[mode]}
           onChange={(v) => store.updateSettings({ imageProxyMode: v as 'direct' | 'proxy' | 'custom' })}
@@ -715,6 +715,13 @@ function ImagePanel() {
           ]}
         />
         {mode === 'custom' && <CustomProxyInput />}
+        <SelectRow
+          label="数据加载数量"
+          value={String(store.dataLoadCount)}
+          description="每次在首页推荐、搜索和按片源列表中显示的条数"
+          onChange={value => store.updateSettings({ dataLoadCount: Number(value) })}
+          options={[10, 20, 30, 40, 50].map(count => ({ value: String(count), label: `${count} 条` }))}
+        />
       </div>
     </section>
   );

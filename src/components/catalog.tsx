@@ -1,4 +1,5 @@
 'use client';
+import { useAppStore } from '@/lib/store';
 import { useSearchParams } from 'next/navigation';
 import { Picker } from './picker';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
@@ -33,6 +34,7 @@ export default function Catalog({ sources, filter, onPick }: {
           updateCatalogUrl(params => {
             params.set('catalogSource', next);
             filterParams.forEach(param => params.delete(param));
+            params.delete('catalogBatches');
           });
         }} />
       </div>
@@ -46,12 +48,14 @@ function Results({ source, filter, onPick }: {
   source: SourceConfig; filter: boolean; onPick: (item: SearchResultItem) => void;
 }) {
   const queryClient = useQueryClient();
+  const dataLoadCount = useAppStore(s => s.dataLoadCount);
   const params = useSearchParams();
   const values = filterParams.map(param =>
     params.get('catalogSource') === source.key ? params.get(param) ?? '' : ''
   );
   const setValues = (next: string[]) => {
     updateCatalogUrl(params => {
+      if (next[0] !== (params.get('catalogTypeId') ?? '')) params.delete('catalogBatches');
       params.set('catalogSource', source.key);
       filterParams.forEach((param, index) => {
         if (next[index]) params.set(param, next[index]);
@@ -105,6 +109,12 @@ function Results({ source, filter, onPick }: {
   const found = rows.filter(row => fields(row).slice(1).every((list, i) =>
     !values[i + 1] || list.includes(values[i + 1])
   ));
+  const batches = Math.max(1, Number.parseInt(params.get('catalogBatches') ?? '', 10) || 1);
+  const displayLimit = dataLoadCount * batches;
+  const loadMore = () => {
+    updateCatalogUrl(params => params.set('catalogBatches', String(batches + 1)));
+    if (found.length <= displayLimit && query.hasNextPage) void query.fetchNextPage();
+  };
   return <>
     <div className="grid grid-cols-2 gap-2 my-3 text-sm sm:grid-cols-4">
       {types.length > 0 && (
@@ -130,12 +140,12 @@ function Results({ source, filter, onPick }: {
       {categories.isError && <button className="ml-2" onClick={() => void categories.refetch()}>重试加载类型</button>}
     </div>
     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(145px,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 lg:gap-4">
-      {found.map(item => <DoubanCard key={item.vodId} item={{ title: item.name, cover: item.pic || '' }}
+      {found.slice(0, displayLimit).map(item => <DoubanCard key={item.vodId} item={{ title: item.name, cover: item.pic || '' }}
         onClick={() => onPick({ ...item, sourceName: source.name, sourceKey: source.key, isAdult: source.isAdult })} />)}
     </div>
     <div className="text-center py-5 text-sm">
       {query.isError ? <button onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}>片源暂不可用，点击重试或切换片源</button>
-        : query.hasNextPage ? <button className="btn-ghost" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>{query.isFetching ? '加载中…' : '加载更多影片'}</button>
+        : (found.length > displayLimit || query.hasNextPage) ? <button className="btn-ghost" disabled={query.isFetching} onClick={loadMore}>{query.isFetching ? '加载中…' : '加载更多影片'}</button>
         : !query.isLoading && !found.length && '暂无匹配影片，请重置筛选或更换片源。'}
     </div>
   </>;

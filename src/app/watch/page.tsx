@@ -150,7 +150,8 @@ function WatchContent() {
     return indexParam;
   }, [episodes, indexParam]);
 
-  const pageTitle = `${videoTitle}${episodes.length > 1 || currentIndex > 0 ? ` · 第${currentIndex + 1}集` : ''} | 点播 | 良家影视`;
+  const episodeLabel = episodes.length > 1 || currentIndex > 0 ? `第${currentIndex + 1}集` : '';
+  const pageTitle = `${videoTitle}${episodeLabel ? ` · ${episodeLabel}` : ''} | 点播 | 良家影视`;
   usePageTitle(adultBlocked ? "内容已过滤 | 点播 | 良家影视" : pageTitle);
 
   useEffect(() => {
@@ -387,13 +388,13 @@ function WatchContent() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_clamp(300px,23vw,460px)] gap-4">
           <div className="contents lg:block">
             <div ref={playerFrameRef}>
-              <PicturePlayer enabled={Boolean(currentUrl)}>
+              <PicturePlayer enabled={Boolean(currentUrl)} fullscreenEpisode={episodeLabel}>
               {currentUrl ? (
                 <PlayerShell
                   onRequestSwitchSource={requestFallback}
                   onSpeed={setSpeed}
                   url={currentUrl}
-                  title={videoTitle}
+                  title={episodeLabel ? `${videoTitle} · ${episodeLabel}` : videoTitle}
                   adFilter={store.adFilter}
                   autoplayNext={store.autoplayNext}
                   skipMark={skipMark}

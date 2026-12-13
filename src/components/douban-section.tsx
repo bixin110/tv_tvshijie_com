@@ -49,7 +49,8 @@ function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean
   const [selected, setSelected] = useState('');
   const { type, tag, name: activeName, id: activeId } = categories.find(c => c.id === selected) ?? categories[0];
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const size = limited ? 8 : 24;
+  const dataLoadCount = useAppStore(s => s.dataLoadCount);
+  const size = limited ? 8 : dataLoadCount;
   const query = useInfiniteQuery({
     queryKey: ['douban-scroll', type, tag, size],
     staleTime: 5 * 60_000,

@@ -23,7 +23,6 @@ import { Icon } from '@/components/icon';
  * 搜索状态由 React Query 管理，失败源在结果区顶部以非阻塞方式展示。
  */
 /** 搜索结果分批渲染的批大小：一次挂载上千张卡片会明显掉帧 */
-const RESULT_PAGE_SIZE = 60;
 
 export default function HomePage() {
   return (
@@ -178,9 +177,10 @@ function HomeContent() {
   const groups = useMemo(() => aggregateResults(list), [list]);
 
   // 仅在切换搜索词时重置分页，流式更新保留已展开的卡片。
-  const [visibleCount, setVisibleCount] = useState(RESULT_PAGE_SIZE);
+  const resultPageSize = useAppStore(s => s.dataLoadCount);
+  const [visibleCount, setVisibleCount] = useState(resultPageSize);
   const visibleGroups = useMemo(() => groups.slice(0, visibleCount), [groups, visibleCount]);
-  useEffect(() => setVisibleCount(RESULT_PAGE_SIZE), [urlQuery]);
+  useEffect(() => setVisibleCount(resultPageSize), [urlQuery, resultPageSize]);
 
   return (
     <div className="flex-1 flex flex-col">
@@ -364,7 +364,7 @@ function HomeContent() {
                   <div className="flex justify-center mt-4">
                     <button
                       className="btn-ghost btn-sm"
-                      onClick={() => setVisibleCount((v) => v + RESULT_PAGE_SIZE)}
+                      onClick={() => setVisibleCount((v) => v + resultPageSize)}
                     >
                       加载更多（还有 {groups.length - visibleCount} 部）
                     </button>
