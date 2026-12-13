@@ -270,7 +270,7 @@ export function SwitchSourceModal({
     }
   };
 
-  const switchTo = (c: Candidate, automatic = false) => {
+  const switchTo = (c: Candidate) => {
     if (!c.episodes) {
       toast('该源无可用播放资源', 'warning');
       return;
@@ -278,8 +278,7 @@ export function SwitchSourceModal({
     const targetIndex = currentIndex < c.episodes ? currentIndex : 0;
     if (targetIndex === currentIndex && (!year || !c.result.year || year === c.result.year) && sameFilm(c.result.name, currentTitle)) onTransfer(c.source.key, c.result.vodId);
     onClose(); // 先关闭面板，避免路由参数变化后弹窗残留旧数据
-    const navigate = automatic ? router.replace : router.push;
-    navigate(
+    router.replace(
       buildWatchUrl({
         sourceKey: c.source.key,
         vodId: c.result.vodId,
@@ -304,7 +303,7 @@ export function SwitchSourceModal({
       return;
     }
     toast('已切换至 ' + best.source.name, 'success');
-    switchTo(best, true);
+    switchTo(best);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, phase, sorted, currentTitle, currentIndex, year]);
 

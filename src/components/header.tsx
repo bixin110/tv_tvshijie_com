@@ -33,7 +33,15 @@ function Toolbar({ channel, searching }: { channel: string | null; searching: bo
   const pathname = usePathname();
   const sports = useSearchParams().get('sport') === '1' && pathname === '/live';
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(useSearchParams().get('history') === '1');
+  const closeHistory = () => {
+    setHistoryOpen(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('history')) {
+      url.searchParams.delete('history');
+      window.history.replaceState(window.history.state, '', url);
+    }
+  };
   /** 移动端（<sm）折叠菜单：窄屏放不下 5 个导航项 + 3 个图标按钮 */
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -214,7 +222,7 @@ function Toolbar({ channel, searching }: { channel: string | null; searching: bo
       </header>
 
       {settingsOpen && <SourceManagerDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />}
-      {historyOpen && <HistoryPanel open={historyOpen} onClose={() => setHistoryOpen(false)} />}
+      {historyOpen && <HistoryPanel open={historyOpen} onClose={closeHistory} />}
     </>
   );
 }

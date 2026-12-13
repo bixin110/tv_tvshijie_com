@@ -187,7 +187,13 @@ function HistoryItem({ item }: { item: HistoryEntry }) {
     <li className="relative group">
       <Link
         href={href}
-        onClick={() => {
+        onClick={event => {
+          if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
+              window.location.pathname !== '/watch') {
+            const origin = new URL(window.location.href);
+            origin.searchParams.set('history', '1');
+            window.history.replaceState(window.history.state, '', origin);
+          }
           // 点击即同步一次时间戳，置顶最近观看
           upsertHistory({ ...item, timestamp: Date.now() }).catch(() => {});
         }}
