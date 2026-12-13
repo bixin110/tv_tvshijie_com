@@ -51,9 +51,6 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 /** 暴露给播放页的读取接口：「记录当前」需要比 5s 节流进度回调更精确的位置 */
 export interface PlayerSkipApi {
   getResumeTime(): number;
-  hlsAvailability: { native: boolean; 'hls-js': boolean };
-  getHlsMode(): HlsPlaybackMode;
-  setHlsMode(mode: HlsPlaybackMode): boolean;
   getCurrentTime(): number;
   getDuration(): number;
   /** 跳转到指定位置（「试跳」/标记片段起点用） */
@@ -677,6 +674,44 @@ export function PlayerShell({
     });
     artRef.current = art;
 
+    const hlsSetting = document.createElement('label');
+    hlsSetting.className = 'flex flex-wrap items-center gap-2';
+    hlsSetting.append('HLS 播放方式');
+    const hlsSelect = document.createElement('select');
+    hlsSelect.className = 'min-h-9 rounded-md bg-neutral-800 px-2 text-sm text-white';
+    hlsSelect.setAttribute('aria-label', 'HLS 播放方式');
+    const modes = [
+      { mode: 'auto', label: '自动', available: true },
+      { mode: 'native', label: '浏览器原生 HLS', available: supportsNativeHls(art.video) },
+      { mode: 'hls-js', label: 'HLS.js', available: Hls.isSupported() },
+    ] as const;
+    for (const { mode, label, available } of modes) {
+      const option = new Option(available ? label : label + '（不可用）', mode);
+      option.disabled = !available;
+      hlsSelect.add(option);
+    }
+    hlsSelect.value = playbackModeRef.current;
+    const syncHlsSelect = () => {
+      hlsSelect.disabled = isNativeMediaUrl(propsRef.current.url);
+    };
+    syncHlsSelect();
+    art.on('video:loadstart', syncHlsSelect);
+    hlsSelect.addEventListener('click', event => event.stopPropagation());
+    hlsSelect.addEventListener('keydown', event => event.stopPropagation());
+    hlsSelect.addEventListener('change', () => {
+      const choice = modes.find(({ mode }) => mode === hlsSelect.value);
+      const originalUrl = propsRef.current.url;
+      if (!choice?.available || isNativeMediaUrl(originalUrl)) {
+        hlsSelect.value = playbackModeRef.current;
+        return;
+      }
+      if (choice.mode === playbackModeRef.current) return;
+      playbackModeRef.current = choice.mode;
+      loadEpisode(originalUrl, resumeSeconds(art.currentTime, checkpoint.current));
+    });
+    hlsSetting.append(hlsSelect);
+    art.setting.add({ name: 'hls-playback-mode', html: hlsSetting });
+
     // 音量放大：起播后（src 已就绪）才挂 Web Audio 增益图，避免空 src / CORS 误判。
     // 默认关闭（设置项 volumeBoost）：不接入时完全不碰音频链路。
     // 纯附加：不改动 ArtPlayer 的 volume/滑块/快捷键；失败时原样播放。
@@ -726,18 +761,7 @@ export function PlayerShell({
     });
 
     // 播放页「记录当前」需要精确时间：不能依赖 5s 节流的 onTimeUpdate
-    const hlsAvailability = { native: supportsNativeHls(art.video), 'hls-js': Hls.isSupported() };
     propsRef.current.onPlayerApi?.({
-      hlsAvailability,
-      getHlsMode: () => playbackModeRef.current,
-      setHlsMode: mode => {
-        if (mode === playbackModeRef.current) return true;
-        const originalUrl = propsRef.current.url;
-        if (isNativeMediaUrl(originalUrl) || (mode !== 'auto' && !hlsAvailability[mode])) return false;
-        playbackModeRef.current = mode;
-        loadEpisode(originalUrl, resumeSeconds(art.currentTime, checkpoint.current));
-        return true;
-      },
       getResumeTime: () => resumeSeconds(art.currentTime, checkpoint.current),
       getCurrentTime: () => {
         const current = artRef.current?.currentTime;
