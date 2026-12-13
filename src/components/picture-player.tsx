@@ -10,7 +10,7 @@ type SafariVideo = HTMLVideoElement & {
   webkitSupportsPresentationMode?: (mode: string) => boolean;
 };
 
-export function PicturePlayer({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+export function PicturePlayer({ enabled, children, fullscreenTitle }: { enabled: boolean; children: ReactNode; fullscreenTitle?: string }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
@@ -76,9 +76,11 @@ export function PicturePlayer({ enabled, children }: { enabled: boolean; childre
         className="flex items-center justify-center w-full h-full aria-pressed:text-cyan-400"
         onClick={e => { e.stopPropagation(); void toggle(); }}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-          <rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/>
+          <path d="M10 19H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3M6 8l4 4m0-4v4H6"/><rect x="13" y="12" width="9" height="7" rx="1.5"/>
         </svg>
       </button>, host)}
+    {fullscreenTitle && host?.closest(".art-video-player") && createPortal(
+      <div className="player-fullscreen-title">{fullscreenTitle}</div>, host.closest(".art-video-player")!)}
     {message && <span role="status" className="text-xs text-muted">{message}</span>}
   </>;
 }

@@ -969,7 +969,9 @@ export function PlayerShell({
       art.controls.show = true;
       if (controlHideTimer) clearTimeout(controlHideTimer);
       controlHideTimer = setTimeout(() => {
-        if (!art.setting.show) art.controls.show = false;
+        if (!art.setting.show && !el?.querySelector('.art-control-progress:hover')) {
+          art.controls.show = false;
+        }
       }, 800);
     };
     const hideControlsOnMouseLeave = () => {

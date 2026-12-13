@@ -41,7 +41,7 @@ const isCurrentCandidate = (c: Candidate, sourceKey: string, vodId: string) =>
   c.source.key === sourceKey && String(c.result.vodId) === String(vodId);
 
 export function SwitchSourceModal({
-  auto, year, onTransfer,
+  auto, year, onTransfer, onAutoExhausted,
   currentTitle,
   currentSourceKey,
   currentVodId,
@@ -49,6 +49,7 @@ export function SwitchSourceModal({
   onClose,
 }: {
   auto?: ReadonlySet<string>;
+  onAutoExhausted?: () => void;
   year?: string;
   onTransfer: (source: string, id: string) => void;
   currentTitle: string;
@@ -291,7 +292,8 @@ export function SwitchSourceModal({
     if (!best && phase !== 'done') return;
     handled.current = true;
     if (!best) {
-      toast('没有匹配当前集的备用源，请手动选择', 'warning');
+      onAutoExhausted?.();
+      toast('自动切换已暂停，请手动切换片源', 'warning');
       return;
     }
     toast('已切换至 ' + best.source.name, 'success');

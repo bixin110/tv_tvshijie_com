@@ -74,6 +74,7 @@ function WatchContent() {
   const [reversed, setReversed] = useState(false);
   const [automatic, setAutomatic] = useState(true);
   const [autoTargets, setAutoTargets] = useState<Set<string>>();
+  const [autoPaused, setAutoPaused] = useState(false);
   const attempted = useRef(new Set<string>());
   const transfer = useRef<{ key: string; seconds: number } | null>(null);
   const lastPosition = useRef({ key: '', seconds: 0 });
@@ -144,19 +145,25 @@ function WatchContent() {
     return indexParam;
   }, [episodes, indexParam]);
 
-  usePageTitle(`${videoTitle}${episodes.length > 1 || currentIndex > 0 ? ` · 第${currentIndex + 1}集` : ''} | 点播 | 良家影视`);
+  const pageTitle = `${videoTitle}${episodes.length > 1 || currentIndex > 0 ? ` · 第${currentIndex + 1}集` : ''} | 点播 | 良家影视`;
+  usePageTitle(pageTitle);
 
   useEffect(() => {
     attempted.current.clear();
+    setAutoPaused(false);
     transfer.current = null;
   }, [videoTitle, currentIndex]);
 
   const requestFallback = useCallback(() => {
-    if (switchOpen || !automatic || !vodId || attempted.current.has(sourceKey)) return;
+    if (switchOpen || !automatic || autoPaused || !vodId || attempted.current.has(sourceKey)) return;
     attempted.current.add(sourceKey);
-    setAutoTargets(attempted.current.size <= 2 ? new Set(attempted.current) : undefined);
+    if (attempted.current.size > 2) {
+      setAutoPaused(true);
+      return;
+    }
+    setAutoTargets(new Set(attempted.current));
     setSwitchOpen(true);
-  }, [automatic, sourceKey, switchOpen, vodId]);
+  }, [automatic, autoPaused, sourceKey, switchOpen, vodId]);
 
   useEffect(() => {
     if (verified && !currentUrl && (detailQuery.isError || detailQuery.isSuccess)) requestFallback();
@@ -366,7 +373,7 @@ function WatchContent() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_clamp(300px,23vw,460px)] gap-4">
           <div className="contents lg:block">
             <div ref={playerFrameRef}>
-              <PicturePlayer enabled={Boolean(currentUrl)}>
+              <PicturePlayer enabled={Boolean(currentUrl)} fullscreenTitle={pageTitle}>
               {currentUrl ? (
                 <PlayerShell
                   onRequestSwitchSource={requestFallback}
@@ -423,9 +430,16 @@ function WatchContent() {
                 <input type="checkbox" checked={automatic} onChange={e => {
                   setAutomatic(e.target.checked);
                   attempted.current.clear();
+                  setAutoPaused(false);
                 }} />失败自动换源
               </label>
             </div>
+            {autoPaused && (
+              <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-chip px-3 py-2 text-sm">
+                <span>自动切换已暂停，请手动切换片源。</span>
+                <button type="button" className="btn-ghost btn-sm" onClick={() => setSwitchOpen(true)}>手动切换</button>
+              </div>
+            )}
             {/* 操作栏 */}
             <div className="flex flex-wrap items-center gap-2 mt-3 max-sm:[&>button]:min-h-11">
               <button
@@ -542,6 +556,7 @@ function WatchContent() {
       {switchOpen && (
         <SwitchSourceModal
           auto={autoTargets}
+          onAutoExhausted={() => setAutoPaused(true)}
           year={detailQuery.data?.videoInfo?.year}
           onTransfer={(source, id) => {
             const seconds = playerApiRef.current?.getResumeTime() || 0;

@@ -244,3 +244,21 @@ body {
   .art-video-player .art-controls .art-control-time { width: auto !important; }
   .art-video-player .art-control-airplay { display: none !important; }
 }
+
+.player-fullscreen-title {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 64px;
+  z-index: 20;
+  padding: 0.5rem 1rem;
+  background: rgb(0 0 0 / 65%);
+  color: white;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.art-video-player:is(:fullscreen, .art-fullscreen, .art-fullscreen-web).art-control-show .player-fullscreen-title {
+  display: block;
+}
