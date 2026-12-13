@@ -18,3 +18,7 @@ export function selectHlsPlayback(
   if (supportsNativeHls(video)) return 'native';
   return 'unsupported';
 }
+
+export function isNativeMediaUrl(url: string): boolean {
+  return /\.(mp4|m4v|mov|webm|ogv|ogg)$/i.test(url.split(/[?#]/, 1)[0]);
+}

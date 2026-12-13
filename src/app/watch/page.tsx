@@ -1,4 +1,5 @@
 'use client';
+import { isNativeMediaUrl, type HlsPlaybackMode } from '@/lib/hls-playback';
 import { isAdultMedia } from '@/lib/adult-filter';
 import { usePageTitle } from '@/components/use-page-title';
 import { PicturePlayer } from '@/components/picture-player';
@@ -84,6 +85,9 @@ function WatchContent() {
   const [skipPanelOpen, setSkipPanelOpen] = useState(false);
   // 播放器对外暴露的精确时间读取接口（「记录当前」用），随播放器卸载置空
   const playerApiRef = useRef<PlayerSkipApi | null>(null);
+  const [hlsMode, setHlsMode] = useState<HlsPlaybackMode>('auto');
+  const [hlsAvailability, setHlsAvailability] = useState<PlayerSkipApi['hlsAvailability'] | null>(null);
+
   // 播放框：小屏「跳过标记」抽屉要按它的底边算剩余高度，避免压住画面
   const playerFrameRef = useRef<HTMLDivElement | null>(null);
   const [sheetMaxHeight, setSheetMaxHeight] = useState<number | undefined>(undefined);
@@ -401,7 +405,11 @@ function WatchContent() {
                   miniProgressBar={store.miniProgressBar}
                   pendingStart={pendingStart}
                   onPendingStart={setPendingStart}
-                  onPlayerApi={(api) => { playerApiRef.current = api; }}
+                  onPlayerApi={(api) => {
+                    playerApiRef.current = api;
+                    setHlsAvailability(api?.hlsAvailability ?? null);
+                    setHlsMode(api?.getHlsMode() ?? 'auto');
+                  }}
                   onRecordSegment={handleRecordSegment}
                   episodeKey={`${sourceKey}:${vodId}:${currentIndex}`}
                   nextUrl={currentIndex + 1 < episodes.length ? episodes[currentIndex + 1] : undefined}
@@ -435,6 +443,25 @@ function WatchContent() {
               )}
               </PicturePlayer>
             </div>
+
+            {currentUrl && !isNativeMediaUrl(currentUrl) && (
+              <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <span>HLS 播放方式</span>
+                <select className="input min-h-11" value={hlsMode} disabled={!hlsAvailability}
+                  onChange={event => {
+                    const mode = event.target.value as HlsPlaybackMode;
+                    if (playerApiRef.current?.setHlsMode(mode)) setHlsMode(mode);
+                  }}>
+                  <option value="auto">自动</option>
+                  <option value="native" disabled={!hlsAvailability?.native}>
+                    浏览器原生 HLS{hlsAvailability && !hlsAvailability.native ? '（不可用）' : ''}
+                  </option>
+                  <option value="hls-js" disabled={!hlsAvailability?.['hls-js']}>
+                    HLS.js{hlsAvailability && !hlsAvailability['hls-js'] ? '（不可用）' : ''}
+                  </option>
+                </select>
+              </label>
+            )}
 
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted flex-wrap">
               <span className="tabular-nums">{!currentUrl ? '等待片源' : speed.start == null ? '等待起播' : '起播 ' + speed.start + ' ms'}
