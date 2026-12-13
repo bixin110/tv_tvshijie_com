@@ -329,7 +329,7 @@ function WatchContent() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-4">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-4">
           <div className="contents lg:block">
-            <div ref={playerFrameRef} className="aspect-video bg-black rounded-lg overflow-hidden">
+            <div ref={playerFrameRef} className="aspect-video bg-black sm:rounded-lg overflow-hidden -mx-4 sm:mx-0">
               {currentUrl ? (
                 <PlayerShell
                   url={currentUrl}
@@ -377,7 +377,7 @@ function WatchContent() {
             </div>
 
             {/* 操作栏 */}
-            <div className="flex flex-wrap items-center gap-2 mt-3">
+            <div className="flex flex-wrap items-center gap-2 mt-3 max-sm:[&>button]:min-h-11">
               <button
                 className="btn-ghost btn-sm"
                 disabled={currentIndex <= 0}
@@ -470,7 +470,7 @@ function WatchContent() {
                 <EmptyState variant="plain" title={detailQuery.isError ? '获取剧集失败' : '暂无剧集信息'} />
               )
             ) : (
-              <div className="grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-4 gap-1.5 max-h-[65vh] overflow-y-auto scrollbar-thin pr-1">
+              <div className="relative grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] sm:grid-cols-8 lg:grid-cols-4 gap-1.5 max-h-[38dvh] sm:max-h-[65vh] overscroll-contain overflow-y-auto scrollbar-thin pr-1">
                 {orderedEpisodes.map((realIndex) => (
                   <EpisodeButton
                     key={realIndex}
@@ -507,13 +507,21 @@ function EpisodeButton({ index, active, onClick }: { index: number; active: bool
   const ref = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (active) ref.current?.scrollIntoView({ block: 'nearest' });
+    const button = ref.current;
+    const list = button?.parentElement;
+    if (!active || !button || !list) return;
+    const top = button.offsetTop;
+    if (top < list.scrollTop || top + button.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = top - (list.clientHeight - button.offsetHeight) / 2;
+    }
   }, [active]);
 
   return (
     <button
       ref={ref}
-      className={cn('btn btn-sm !px-1', active ? 'episode-active' : 'btn-ghost')}
+      aria-current={active ? 'true' : undefined}
+      aria-label={`第${index + 1}集`}
+      className={cn('btn btn-sm !px-1 max-sm:min-h-11 touch-manipulation', active ? 'episode-active' : 'btn-ghost')}
       onClick={onClick}
     >
       {index + 1}

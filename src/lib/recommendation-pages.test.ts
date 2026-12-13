@@ -32,3 +32,8 @@ it('keeps the first metadata for duplicate IDs and does not mutate cached pages'
   expect(mergeRecommendationPages([first, second])[0].title).toBe('1');
   expect(second.items[0].title).toBe('changed');
 });
+
+it('advances by the requested compact page size', () => {
+  const first = page('1');
+  expect(nextRecommendationOffset(first, [first], 0, 24)).toBe(24);
+});

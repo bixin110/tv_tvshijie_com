@@ -215,14 +215,15 @@ export function PlayerShell({
   const buildHlsConfig = (): Partial<HlsConfig> => {
     const p = propsRef.current;
     const cacheSettings = loadCacheSettings();
+    const mobile = window.matchMedia('(pointer: coarse)').matches;
     const cacheEnabled = cacheSettings.enabled && !!p.episodeKey;
     return {
       debug: false,
       enableWorker: true,
-      backBufferLength: 90,
-      maxBufferLength: cacheEnabled ? 120 : 30,
-      maxMaxBufferLength: cacheEnabled ? 600 : 60,
-      maxBufferSize: (cacheEnabled ? 90 : 30) * 1000 * 1000,
+      backBufferLength: mobile ? 20 : 90,
+      maxBufferLength: mobile ? 24 : cacheEnabled ? 120 : 30,
+      maxMaxBufferLength: mobile ? 48 : cacheEnabled ? 600 : 60,
+      maxBufferSize: (mobile ? 24 : cacheEnabled ? 90 : 30) * 1000 * 1000,
       maxBufferHole: 0.5,
       fragLoadingMaxRetry: 6,
       fragLoadingRetryDelay: 1000,
@@ -240,6 +241,17 @@ export function PlayerShell({
   const ensurePrefetch = (mediaUrl: string, currentTime: number, horizonSeconds?: number) => {
     const p = propsRef.current;
     if (!p.episodeKey) return;
+    const mobile = window.matchMedia('(pointer: coarse)').matches;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || ['2g', 'slow-2g'].includes(connection?.effectiveType ?? '')) {
+      getVideoPrefetcher().stop();
+      getNextEpisodePrefetcher().stop();
+      return;
+    }
+    if (mobile) {
+      const configured = horizonSeconds ?? loadCacheSettings().horizonSeconds;
+      horizonSeconds = Math.min(configured || 60, 60);
+    }
     getVideoPrefetcher().ensure({
       m3u8Url: mediaUrl,
       currentTime,
@@ -247,7 +259,7 @@ export function PlayerShell({
       horizonSeconds,
       onProgress: (stats) => {
         // 当前集预取完成且存在下一集：用独立预取器预热下一集前 7 分钟
-        if (stats.state === 'done' && p.nextUrl && p.nextEpisodeKey) {
+        if (!mobile && stats.state === 'done' && p.nextUrl && p.nextEpisodeKey) {
           getNextEpisodePrefetcher().ensure({
             m3u8Url: p.nextUrl,
             currentTime: 0,

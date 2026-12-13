@@ -17,7 +17,7 @@ export async function GET(req: Request) {
 
   try {
     const items = await fetchDoubanRecommend(type, tag, pageStart, pageSize);
-    return NextResponse.json({ items });
+    return NextResponse.json({ items }, { headers: { 'Cache-Control': items.length ? 'private, max-age=300' : 'no-store' } });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : '豆瓣推荐获取失败' },

@@ -237,7 +237,7 @@ function LiveContent() {
         <div className={cn('grid grid-cols-1 gap-4', collapsed ? 'lg:grid-cols-[minmax(0,1fr)_2rem]' : 'lg:grid-cols-[minmax(0,1fr)_320px]')}>
           {/* 主栏：播放器 + 信息条 + 节目单 */}
           <div className="min-w-0">
-            <div className="aspect-video bg-black rounded-lg overflow-hidden">
+            <div className="aspect-video bg-black sm:rounded-lg overflow-hidden -mx-4 sm:mx-0">
               {currentUrl ? (
                 <LivePlayer
                   url={currentUrl}

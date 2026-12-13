@@ -13,7 +13,7 @@ export function mergeRecommendationPages(pages: DoubanResponse[]) {
 }
 
 /** A short page can still have a successor; stop only on empty/repeated pages. */
-export function nextRecommendationOffset(last: DoubanResponse, pages: DoubanResponse[], offset: number) {
+export function nextRecommendationOffset(last: DoubanResponse, pages: DoubanResponse[], offset: number, size = RECOMMEND_PAGE_SIZE) {
   const previous = new Set(pages.slice(0, -1).flatMap((page) => page.items.map((item) => item.id)));
-  return last.items.some((item) => !previous.has(item.id)) ? offset + RECOMMEND_PAGE_SIZE : undefined;
+  return last.items.some((item) => !previous.has(item.id)) ? offset + size : undefined;
 }

@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react';
 import { buildImageCandidates } from '@/lib/utils';
 
+// Keep only the successful fallback index in memory for this candidate chain.
+const working = new Map<string, { index: number; until: number }>();
+
 interface SmartImageProps {
   /** 原始图片地址（未经代理加工，降级链由本组件按加载方式生成） */
   url?: string;
@@ -31,16 +34,25 @@ export function SmartImage({
   onExhausted,
 }: SmartImageProps) {
   const candidates = buildImageCandidates(url, mode, customProxy);
+  const key = JSON.stringify(candidates);
+  return <Cover key={key} candidates={candidates} cacheKey={key} {...{ alt, className, loading, onExhausted }} />;
+}
+
+function Cover({ candidates, cacheKey, alt, className, loading, onExhausted }:
+  Pick<SmartImageProps, 'alt' | 'className' | 'loading' | 'onExhausted'> & { candidates: string[]; cacheKey: string }) {
+  const [order] = useState(() => {
+    const hit = working.get(cacheKey);
+    const indices = candidates.map((_, i) => i);
+    return hit && hit.until > Date.now() ? [hit.index, ...indices.filter(i => i !== hit.index)] : indices;
+  });
   const [idx, setIdx] = useState(0);
 
-  // 地址或加载方式变化时重置降级进度
-  useEffect(() => setIdx(0), [url, mode, customProxy]);
   useEffect(() => {
     if (idx >= candidates.length) onExhausted?.();
     // 候选数组随 url/mode 变化，length 是充分的稳定信号
   }, [idx, candidates.length, onExhausted]);
 
-  const src = candidates[idx];
+  const src = candidates[order[idx]];
   if (!src) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -49,6 +61,15 @@ export function SmartImage({
       alt={alt}
       className={className}
       loading={loading}
+      decoding="async"
+      fetchPriority={loading === 'eager' ? 'high' : 'auto'}
+      onLoad={() => {
+        if (order[idx] === 0) working.delete(cacheKey);
+        else {
+          if (working.size >= 256) working.delete(working.keys().next().value!);
+          working.set(cacheKey, { index: order[idx], until: Date.now() + 600_000 });
+        }
+      }}
       referrerPolicy="no-referrer"
       onError={() => setIdx((i) => i + 1)}
     />

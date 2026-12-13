@@ -160,7 +160,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
         enableWorker: true,
         liveSyncDurationCount: 3,
         lowLatencyMode: false,
-        backBufferLength: 30,
+        backBufferLength: window.matchMedia('(pointer: coarse)').matches ? 12 : 30,
         maxBufferLength: 20,
         maxMaxBufferLength: 40,
         manifestLoadingMaxRetry: 2,

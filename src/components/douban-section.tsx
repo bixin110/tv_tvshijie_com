@@ -11,7 +11,7 @@ import {
   normalizeDoubanCategories,
 
 } from '@/lib/douban-categories';
-import { mergeRecommendationPages, nextRecommendationOffset, RECOMMEND_PAGE_SIZE } from '@/lib/recommendation-pages';
+import { mergeRecommendationPages, nextRecommendationOffset } from '@/lib/recommendation-pages';
 import { DoubanCard } from './video-card';
 
 import { belongs, type Channel } from '@/lib/catalog';
@@ -33,7 +33,7 @@ export function RecommendSection({ onPick, channel, limited }: { limited?: boole
 
 /**
  * 豆瓣推荐：影视切换 + 标签筛选；设置里配置了自定义栏目时改为按栏目切换。
- * 首批 50 条，滚动接近列表末尾时获取下一批真实数据；分类之间隔离缓存。
+ * 首批 24 条，滚动接近列表末尾时获取下一批真实数据；分类之间隔离缓存。
  * 空页/完全重复页停止；下一页失败时保留现有卡片，用户可以重试。
  */
 function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean; channel?: Channel; onPick: (title: string) => void }) {
@@ -46,13 +46,13 @@ function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean
   const [selected, setSelected] = useState('');
   const { type, tag, id: activeId } = categories.find(c => c.id === selected) ?? categories[0];
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const size = limited ? 8 : RECOMMEND_PAGE_SIZE;
+  const size = limited ? 8 : 24;
   const query = useInfiniteQuery({
     queryKey: ['douban-scroll', type, tag, size],
     staleTime: 5 * 60_000,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => api.douban(type, tag, pageParam, size, signal),
-    getNextPageParam: (last, pages, offset) => nextRecommendationOffset(last, pages, offset),
+    getNextPageParam: (last, pages, offset) => limited ? undefined : nextRecommendationOffset(last, pages, offset, size),
     retry: false,
   });
 
@@ -86,8 +86,8 @@ function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean
         <p className="text-center text-sm text-faint py-8">该分类暂无推荐内容</p>
       ) : (
         <div data-recommendation-grid className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5">
-          {(limited ? items.slice(0, 8) : items).map((item) => (
-            <DoubanCard key={item.id} item={item} onClick={() => onPick(item.title)} />
+          {(limited ? items.slice(0, 8) : items).map((item, index) => (
+            <DoubanCard priority={!limited && index < 3} key={item.id} item={item} onClick={() => onPick(item.title)} />
           ))}
         </div>
       )}
