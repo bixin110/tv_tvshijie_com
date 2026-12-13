@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { Header } from '@/components/header';
+import { BackToTop } from '@/components/back-to-top';
 import { SiteFooter } from '@/components/site-footer';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Suspense fallback={<div className="h-14" />}><Header /></Suspense>
             {children}
             <SiteFooter />
+            <BackToTop />
           </div>
         </Providers>
       </body>
