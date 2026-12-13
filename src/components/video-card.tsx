@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SearchResultItem, SourceConfig } from '@/lib/types';
 import { useAppStore } from '@/lib/store';
 import { qualityKey } from '@/lib/quality';
@@ -15,6 +15,7 @@ import { useInView } from './use-in-view';
 
 export interface AggregatedGroup {
   key: string;
+  sourceSignature: string;
   name: string;
   year?: string;
   typeName?: string;
@@ -25,7 +26,8 @@ export interface AggregatedGroup {
 
 function buildGroup(name: string, year: string | undefined, items: SearchResultItem[]): AggregatedGroup {
   return {
-    key: `${name}|${year ?? ''}|${items.map((i) => `${i.sourceKey}_${i.vodId}`).join(',')}`,
+    key: JSON.stringify([name, year ?? '']),
+    sourceSignature: JSON.stringify(items.map(i => [i.sourceKey, i.vodId])),
     name,
     year,
     typeName: items.find((i) => i.typeName)?.typeName,
@@ -60,7 +62,8 @@ export function aggregateResults(list: SearchResultItem[]): AggregatedGroup[] {
       const noYear = items.filter((i) => !i.year);
       if (noYear.length) groups.push(buildGroup(name, undefined, noYear));
     } else {
-      groups.push(buildGroup(name, years[0], items));
+      // 年份可能由后续来源补全，只有同名多年份时才需要按年份区分卡片。
+      groups.push({ ...buildGroup(name, years[0], items), key: JSON.stringify([name]) });
     }
   }
   return groups;
@@ -93,12 +96,12 @@ export function AggregatedCard({
   const { qualities, probing, progress, prime, probe, probeQueued, retry } = useQualityProbe(sources);
 
   // 收起态就要有结论：先读缓存（展开时才真正探测）。
-  // 依赖 group.key 而不是 items 数组——搜索页每次重渲染都会重建分组对象，
-  // 用数组做依赖会让这个 effect 每帧触发，进而 setState 死循环。
+  // 来源变更只更新画质缓存，不重建卡片。
+
   useEffect(() => {
     prime(group.items);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group.key]);
+  }, [group.sourceSignature]);
 
   // 单源卡片没有「展开」这一步：进入视口 500ms 后交给全局队列（并发 2），
   // 首屏能先亮，又不会把一屏十几张卡同时打向源站
@@ -106,7 +109,7 @@ export function AggregatedCard({
   useEffect(() => {
     if (!multi && inView) probeQueued(group.items);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [multi, inView, group.key]);
+  }, [multi, inView, group.sourceSignature]);
 
   const activate = () => {
     if (multi) {
@@ -121,16 +124,31 @@ export function AggregatedCard({
   const singleItem = multi ? undefined : group.items[0];
   const singleKey = singleItem ? qualityKey(singleItem.sourceKey, singleItem.vodId) : undefined;
 
-  // 展开面板按画质降序（同级保持原有源顺序）：探到一个更好的就往上走，
-  // 用户不必自己横向比较三行灰字。没探到 / 未探到的排在最后。
+  // 展开前按画质排序，展开期间只更新标记并追加新来源。
+
   const heightOf = (item: SearchResultItem) => qualities[qualityKey(item.sourceKey, item.vodId)]?.height ?? 0;
-  const sortedItems = useMemo(() => {
+  const rankedItems = useMemo(() => {
     const height = (item: SearchResultItem) => qualities[qualityKey(item.sourceKey, item.vodId)]?.height ?? 0;
     return group.items
       .map((item, index) => ({ item, index }))
       .sort((a, b) => height(b.item) - height(a.item) || a.index - b.index)
       .map((entry) => entry.item);
   }, [group.items, qualities]);
+  // 展开时保留现有行的位置，后到的来源追加到底部。
+  const previous = useRef<SearchResultItem[]>([]);
+  const sortedItems = useMemo(() => {
+    if (!expanded) return rankedItems;
+    const remaining = new Map(rankedItems.map(i => [qualityKey(i.sourceKey, i.vodId), i]));
+    const ordered: SearchResultItem[] = [];
+    for (const old of previous.current) {
+      const id = qualityKey(old.sourceKey, old.vodId);
+      const item = remaining.get(id);
+      if (item) ordered.push(item);
+      remaining.delete(id);
+    }
+    return ordered.concat([...remaining.values()]);
+  }, [expanded, rankedItems]);
+  useEffect(() => { previous.current = sortedItems; }, [sortedItems]);
   const bestHeight = sortedItems.reduce((max, item) => Math.max(max, heightOf(item)), 0);
   // 并列最高时只强调排在第一的那一行：三个源里框两个等于没有推荐
   const firstBest = sortedItems.find((item) => bestHeight > 0 && heightOf(item) === bestHeight);
@@ -270,7 +288,7 @@ export function AggregatedCard({
             源名必截断，且源数为奇数时必然留半行空。一行内「源名 / 画质 / 集数 / 播放」
             四段排开，信息密度更高也更容易纵向扫读。
           */}
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 max-h-[50dvh] overflow-y-auto overscroll-contain scrollbar-thin">
             {sortedItems.map((item) => {
               const itemKey = qualityKey(item.sourceKey, item.vodId);
               const label = compactRemarks(item.remarks);

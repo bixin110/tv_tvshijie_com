@@ -182,10 +182,10 @@ function HomeContent() {
   // 跨源同名聚合：同名影片合并为一张卡片，展开后可选择具体来源
   const groups = useMemo(() => aggregateResults(list), [list]);
 
-  // 分批渲染：新一次搜索（groups 变化）时重置回首批
+  // 仅在切换搜索词时重置分页，流式更新保留已展开的卡片。
   const [visibleCount, setVisibleCount] = useState(RESULT_PAGE_SIZE);
   const visibleGroups = useMemo(() => groups.slice(0, visibleCount), [groups, visibleCount]);
-  useEffect(() => setVisibleCount(RESULT_PAGE_SIZE), [groups]);
+  useEffect(() => setVisibleCount(RESULT_PAGE_SIZE), [urlQuery]);
 
   return (
     <div className="flex-1 flex flex-col">
@@ -325,7 +325,7 @@ function HomeContent() {
             </div>
 
             {failures.length > 0 && (
-              <div className="mb-3 text-xs bg-chip rounded-lg px-3 py-2 flex flex-wrap gap-x-3 gap-y-1">
+              <div className="mb-3 text-xs bg-chip rounded-lg px-3 py-2 flex flex-nowrap overflow-x-auto whitespace-nowrap gap-x-3">
                 <span className="text-faint">{isSearching ? '以下源暂时无响应：' : '部分点播源请求失败：'}</span>
                 {failures.map((f) => (
                   <span key={f.sourceKey} className={f.timedOut ? 'text-warning' : 'text-faint'}>
@@ -357,7 +357,7 @@ function HomeContent() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[2000px]:grid-cols-5 gap-3 items-start">
                   {visibleGroups.map((group) => (
                     <AggregatedCard
-                      key={group.key}
+                      key={JSON.stringify([urlQuery, group.key])}
                       group={group}
                       sources={querySources}
                       onOpen={(item) => setDetailItem(item)}

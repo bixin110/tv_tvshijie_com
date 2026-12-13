@@ -489,7 +489,7 @@ function WatchContent() {
           </div>
 
           {/* 剧集侧栏 */}
-          <aside className="order-2 lg:order-none bg-surface-raised rounded-lg p-3 h-fit">
+          <aside className="order-2 lg:order-none bg-surface-raised rounded-lg p-3 min-w-0 lg:flex lg:flex-col lg:[&>*]:shrink-0">
             <div className="flex items-center justify-between gap-2 mb-2.5">
               <h2 className="text-sm font-semibold text-content">
                 剧集列表{episodes.length > 0 && `（${episodes.length}）`}

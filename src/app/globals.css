@@ -230,3 +230,10 @@ body {
   .spotlight { min-height: clamp(300px, 21vw, 440px); }
   .spotlight { border: 1px solid rgb(var(--c-line)); }
 }
+
+@media (min-width: 1024px) {
+  .sidebar-posters > .card { display: flex; flex-direction: column; min-height: 0; }
+  .sidebar-posters > .card > :first-child { flex: 1 1 0%; min-height: 0; aspect-ratio: auto; }
+  .sidebar-posters > .card > :last-child { flex: none; }
+  .sidebar-posters > .animate-pulse { aspect-ratio: auto; }
+}
