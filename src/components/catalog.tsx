@@ -12,7 +12,8 @@ const filterParams = ['catalogType', 'catalogRegion', 'catalogYear', 'catalogPer
 function updateCatalogUrl(update: (params: URLSearchParams) => void) {
   const url = new URL(window.location.href);
   update(url.searchParams);
-  window.history.replaceState(window.history.state, '', url);
+  // Let Next.js update useSearchParams and preserve its own history metadata.
+  window.history.replaceState(null, '', url);
 }
 
 export default function Catalog({ sources, channel, filter, onPick }: {
