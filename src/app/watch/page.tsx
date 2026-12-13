@@ -1,4 +1,5 @@
 'use client';
+import { usePageTitle } from '@/components/use-page-title';
 import { PicturePlayer } from '@/components/picture-player';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -142,6 +143,8 @@ function WatchContent() {
     if (episodes.length > 0) return Math.min(Math.max(indexParam, 0), episodes.length - 1);
     return indexParam;
   }, [episodes, indexParam]);
+
+  usePageTitle(`${videoTitle}${episodes.length > 1 || currentIndex > 0 ? ` · 第${currentIndex + 1}集` : ''} | 点播 | 良家影视`);
 
   useEffect(() => {
     attempted.current.clear();
@@ -363,7 +366,7 @@ function WatchContent() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_clamp(300px,23vw,460px)] gap-4">
           <div className="contents lg:block">
             <div ref={playerFrameRef}>
-              <PicturePlayer enabled={Boolean(currentUrl)} label={videoTitle + (episodes.length > 1 || currentIndex > 0 ? ` · 第${currentIndex + 1}集` : '')} page="点播">
+              <PicturePlayer enabled={Boolean(currentUrl)}>
               {currentUrl ? (
                 <PlayerShell
                   onRequestSwitchSource={requestFallback}

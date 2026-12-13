@@ -1,4 +1,5 @@
 'use client';
+import { usePageTitle } from '@/components/use-page-title';
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
@@ -12,7 +13,7 @@ import { useAppStore, resolveSource, isInDisabledSubscription, isSourceDisabled 
 import { api } from '@/lib/client-api';
 import type { SearchResultItem, SourceSearchOutcome } from '@/lib/types';
 import { SearchHistoryDropdown, useSearchHistory } from '@/components/search-history';
-import { cn, formatDisableTtl, validateSourceUrl } from '@/lib/utils';
+import { cn, validateSourceUrl } from '@/lib/utils';
 import { useToast } from '@/components/toast';
 import { EmptyState } from '@/components/states';
 import { Icon } from '@/components/icon';
@@ -43,7 +44,7 @@ function HomeContent() {
   const active = channel ?? (mode === 'douban' ? '电影' : null);
   const urlQuery = searchParams.get('s') || '';
   const [browse, setBrowse] = useState(false);
-  useEffect(() => { document.title = (urlQuery ? '搜索 · ' + urlQuery : browse && active ? active + ' · 分类片库' : channel || '首页') + ' | 良家影视'; }, [urlQuery, channel, active, browse]);
+  usePageTitle((urlQuery ? '搜索 · ' + urlQuery : browse && active ? active + ' · 分类片库' : channel || '首页') + ' | 良家影视');
   useEffect(() => setBrowse(false), [channel, urlQuery]);
   const router = useRouter();
   const { toast } = useToast();
@@ -125,14 +126,7 @@ function HomeContent() {
         // 逐源结算即更新：结果边搜边渲染，同时滚动健康度
         onSource: (outcome) => {
           setStreamedOutcomes((prev) => [...prev, outcome]);
-          for (const ev of useAppStore.getState().recordSourceHealth([outcome])) {
-            toast(
-              ev.permanent
-                ? `「${sourceName(ev.key)}」多次失败，已停止参与搜索，可在设置中恢复`
-                : `「${sourceName(ev.key)}」连续超时/失败，已停用 ${formatDisableTtl(ev.ttlMs ?? 0)}`,
-              'warning'
-            );
-          }
+          useAppStore.getState().recordSourceHealth([outcome]);
         },
       });
     },
@@ -325,30 +319,36 @@ function HomeContent() {
               </h2>
             </div>
 
-            {failures.length > 0 && (
-              <div className="mb-3 text-xs bg-chip rounded-lg px-3 py-2 flex flex-nowrap overflow-x-auto whitespace-nowrap gap-x-3">
-                <span className="text-faint">{isSearching ? '以下源暂时无响应：' : '部分点播源请求失败：'}</span>
-                {failures.map((f) => (
-                  <span key={f.sourceKey} className={f.timedOut ? 'text-warning' : 'text-faint'}>
-                    {f.timedOut ? '⏱' : '✗'} {sourceName(f.sourceKey)}
-                    {f.timedOut ? ' 超时' : ''}
+            {(failures.length > 0 || disabledSources.length > 0 || offSubscriptionSources.length > 0) && (
+              <details className="mb-3 rounded-lg border border-line bg-surface-raised text-sm text-muted">
+                <summary className="cursor-pointer px-3 py-2.5">
+                  <span className="font-medium text-content">片源状态</span>
+                  <span className="ml-2 inline-flex flex-wrap gap-x-3 text-xs">
+                    {failures.length > 0 && <span>{failures.length} 个请求异常</span>}
+                    {disabledSources.length > 0 && <span>{disabledSources.length} 个暂停搜索</span>}
+                    {offSubscriptionSources.length > 0 && <span>{offSubscriptionSources.length} 个随订阅停用</span>}
                   </span>
-                ))}
-              </div>
-            )}
-
-            {disabledSources.length > 0 && (
-              <div className="mb-3 text-xs text-faint bg-chip rounded-lg px-3 py-2">
-                {disabledSources.length} 个源因连续超时/失败已暂停参与搜索（临时停用的到期自动恢复，
-                长期停用的需在设置中手动恢复）：{disabledSources.map((key) => sourceName(key)).join('、')}
-              </div>
-            )}
-
-            {offSubscriptionSources.length > 0 && (
-              <div className="mb-3 text-xs text-faint bg-chip rounded-lg px-3 py-2">
-                {offSubscriptionSources.length} 个源所属的订阅已停用，未参与本次搜索（在设置 → 数据源订阅中可重新启用）：
-                {offSubscriptionSources.map((key) => sourceName(key)).join('、')}
-              </div>
+                </summary>
+                <div className="max-h-60 space-y-3 overflow-y-auto overscroll-contain border-t border-line p-3 text-xs">
+                  {failures.length > 0 && <div>
+                    <p className="mb-1 font-medium text-content">本次请求异常</p>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {failures.map(f => <li className="rounded bg-chip px-2 py-1" key={f.sourceKey}>
+                        {sourceName(f.sourceKey)} · {f.timedOut ? '超时' : '失败'}
+                      </li>)}
+                    </ul>
+                  </div>}
+                  {disabledSources.length > 0 && <div>
+                    <p className="mb-1 font-medium text-content">已暂停搜索</p>
+                    <p>{disabledSources.map(sourceName).join('、')}</p>
+                    <p className="mt-1">临时停用到期后自动恢复，长期停用可在设置中恢复。</p>
+                  </div>}
+                  {offSubscriptionSources.length > 0 && <div>
+                    <p className="mb-1 font-medium text-content">所属订阅已停用</p>
+                    <p>{offSubscriptionSources.map(sourceName).join('、')}</p>
+                  </div>}
+                </div>
+              </details>
             )}
 
             {querySources.length === 0 ? (

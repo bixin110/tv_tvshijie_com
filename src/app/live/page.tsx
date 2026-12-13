@@ -1,4 +1,5 @@
 'use client';
+import { usePageTitle } from '@/components/use-page-title';
 import { PicturePlayer } from '@/components/picture-player';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -124,6 +125,7 @@ function LiveContent() {
     } as LiveChannelItem;
   }, [channels, currentUrl, searchParams]);
 
+  usePageTitle([currentChannel?.name, sports ? '体育直播' : '直播', '良家影视'].filter(Boolean).join(' | '));
   useEffect(() => {
     setLogoFailed(false);
   }, [currentChannel?.url]);
@@ -239,7 +241,7 @@ function LiveContent() {
           {/* 主栏：播放器 + 信息条 + 节目单 */}
           <div className="min-w-0">
             <div>
-              <PicturePlayer enabled={Boolean(currentUrl)} label={currentChannel?.name || ''} page={sports ? '体育直播' : '直播'}>
+              <PicturePlayer enabled={Boolean(currentUrl)}>
               {currentUrl ? (
                 <LivePlayer
                   url={currentUrl}

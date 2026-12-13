@@ -1,4 +1,5 @@
 'use client';
+import { PickerDialog } from './picker';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SearchResultItem, SourceConfig } from '@/lib/types';
@@ -149,6 +150,8 @@ export function AggregatedCard({
     return ordered.concat([...remaining.values()]);
   }, [expanded, rankedItems]);
   useEffect(() => { previous.current = sortedItems; }, [sortedItems]);
+  const itemsByKey = new Map((expanded ? sortedItems : []).map(item => [qualityKey(item.sourceKey, item.vodId), item]));
+  const sourceOptions = (expanded ? sortedItems : []).map(item => ({ key: qualityKey(item.sourceKey, item.vodId), name: item.sourceName }));
   const bestHeight = sortedItems.reduce((max, item) => Math.max(max, heightOf(item)), 0);
   // 并列最高时只强调排在第一的那一行：三个源里框两个等于没有推荐
   const firstBest = sortedItems.find((item) => bestHeight > 0 && heightOf(item) === bestHeight);
@@ -165,11 +168,11 @@ export function AggregatedCard({
       ref={inViewRef}
       className={cn('card', !multi && 'hover:scale-[1.02] hover:shadow-md', multi && expanded && 'ring-1 ring-accent/40')}
     >
-      {/* 不用 h-full：展开面板需要撑高卡片，等高裁切会让面板不可见 */}
       <div
         className="flex h-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
         role="button"
         tabIndex={0}
+        aria-haspopup={multi ? "dialog" : undefined}
         aria-expanded={multi ? expanded : undefined}
         onClick={activate}
         onKeyDown={(e) => {
@@ -264,32 +267,9 @@ export function AggregatedCard({
       </div>
 
       {multi && expanded && (
-        <div className="border-t border-line p-2.5 animate-fade-in">
-          <div className="flex items-baseline justify-between gap-2 mb-1.5">
-            <p className="text-[10px] text-faint">
-              选择来源
-              {sharedRemarks ? ` · 均 ${sharedRemarks}` : ''}
-            </p>
-            {progress.total > 0 &&
-              (progress.done < progress.total ? (
-                <p className="text-[10px] text-faint tabular-nums">
-                  探测中 {progress.done}/{progress.total}
-                </p>
-              ) : (
-                // 探完后「3/3」已经没有信息量，换成用户真正要的结论
-                <p className="text-[10px] text-accent tabular-nums">
-                  {progress.best ? `最高 ${progress.best}` : '未能探到画质'}
-                  {progress.failed > 0 ? ` · ${progress.failed} 源未探到` : ''}
-                </p>
-              ))}
-          </div>
-          {/*
-            单列全宽行：两列在卡片实际宽度（约 330px）下每列只剩 148px，
-            源名必截断，且源数为奇数时必然留半行空。一行内「源名 / 画质 / 集数 / 播放」
-            四段排开，信息密度更高也更容易纵向扫读。
-          */}
-          <div className="flex flex-col gap-1.5 max-h-[50dvh] overflow-y-auto overscroll-contain scrollbar-thin">
-            {sortedItems.map((item) => {
+        <PickerDialog label="来源" options={sourceOptions} close={() => setExpanded(false)}
+            renderOption={({ key }) => {
+              const item = itemsByKey.get(key)!;
               const itemKey = qualityKey(item.sourceKey, item.vodId);
               const label = compactRemarks(item.remarks);
               const isBest = itemKey === bestKey;
@@ -308,6 +288,7 @@ export function AggregatedCard({
                   )}
                   onClick={(e) => {
                     e.stopPropagation();
+                    setExpanded(false);
                     onOpen(item);
                   }}
                   onKeyDown={(e) => {
@@ -315,6 +296,7 @@ export function AggregatedCard({
                     if (e.key !== 'Enter' && e.key !== ' ') return;
                     e.preventDefault();
                     e.stopPropagation();
+                    setExpanded(false);
                     onOpen(item);
                   }}
                   aria-label={`使用 ${item.sourceName} 播放${label && !sharedRemarks ? `，${label}` : ''}`}
@@ -341,9 +323,8 @@ export function AggregatedCard({
                   </svg>
                 </div>
               );
-            })}
-          </div>
-        </div>
+            }}
+        />
       )}
     </div>
   );

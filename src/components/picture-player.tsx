@@ -10,11 +10,8 @@ type SafariVideo = HTMLVideoElement & {
   webkitSupportsPresentationMode?: (mode: string) => boolean;
 };
 
-export function PicturePlayer({ enabled, children, label, page }: { enabled: boolean; children: ReactNode; label: string; page: string }) {
+export function PicturePlayer({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    document.title = [label, page, '良家影视'].filter(Boolean).join(' | ');
-  }, [label, page]);
   const frame = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
   const [message, setMessage] = useState('');
