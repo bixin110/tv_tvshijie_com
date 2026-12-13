@@ -205,6 +205,7 @@ export function PlayerShell({
   // timeupdate 续跑预取的游标：必须按集清零，否则会沿用上一集的时间戳推迟首次续跑
   const lastPrefetchEnsureRef = useRef(0);
   // setupHls 可能改走代理形式，video:error 重试要用最近一次的地址
+  const nativeFallbackRef = useRef<(() => void) | null>(null);
   const currentMediaUrlRef = useRef(url);
   // 本集的恢复策略实例：跨直连/代理两级重建共享计数
   const recoveryRef = useRef<PlaybackRecovery | null>(null);
@@ -445,7 +446,8 @@ export function PlayerShell({
    * 自动改走同源 cookie 鉴权的 /api/proxy 重试一次。
    * 注意：不销毁 ArtPlayer，只重建播放链路，从而保留网页全屏等播放器状态。
    */
-  const setupHls = (video: HTMLVideoElement, mediaUrl: string, allowProxyFallback: boolean) => {
+  const setupHls = (video: HTMLVideoElement, mediaUrl: string, allowProxyFallback: boolean, forceHlsJs = false) => {
+    nativeFallbackRef.current = null;
     if (restoredRef.current) {
       const seconds = resumeSeconds(video.currentTime, checkpoint.current);
       restoreOverrideRef.current = seconds > 1 ? seconds : null;
@@ -456,7 +458,10 @@ export function PlayerShell({
     hlsRef.current?.destroy();
     hlsRef.current = null;
     currentMediaUrlRef.current = mediaUrl;
-    const playback = isNativeMediaUrl(mediaUrl) ? 'native' : selectHlsPlayback(Hls.isSupported(), video);
+    const directMedia = isNativeMediaUrl(mediaUrl);
+    const hlsJsSupported = !directMedia && Hls.isSupported();
+    const preferNative = !forceHlsJs && Boolean(video.getAttribute('x5-video-player-type'));
+    const playback = directMedia ? 'native' : selectHlsPlayback(hlsJsSupported, video, preferNative);
     if (playback === 'unsupported') {
       video.removeAttribute('src');
       video.load();
@@ -466,7 +471,10 @@ export function PlayerShell({
     const triggerRestore = attachRestoreListeners(video, mediaUrl);
 
     if (playback === 'native') {
-      video.src = !isNativeMediaUrl(mediaUrl) && propsRef.current.adFilter && /^https?:\/\//i.test(mediaUrl)
+      if (hlsJsSupported) {
+        nativeFallbackRef.current = () => setupHls(video, mediaUrl, allowProxyFallback, true);
+      }
+      video.src = !directMedia && propsRef.current.adFilter && /^https?:\/\//i.test(mediaUrl)
         ? `/api/proxy?filterAds=1&url=${encodeURIComponent(mediaUrl)}`
         : mediaUrl;
       video.load();
@@ -527,7 +535,7 @@ export function PlayerShell({
             (decision.attempt >= 2 || data.details === 'manifestLoadError')
           ) {
             showHint('直连失败，改用代理重试...');
-            setupHls(video, `/api/proxy?url=${encodeURIComponent(mediaUrl)}`, false);
+            setupHls(video, `/api/proxy?url=${encodeURIComponent(mediaUrl)}`, false, true);
             return;
           }
           showHint(`${decision.reason}（第 ${decision.attempt} 次）...`);
@@ -796,6 +804,12 @@ export function PlayerShell({
       reportVideoHeight();
     });
     art.on('video:error', () => {
+      const fallback = nativeFallbackRef.current;
+      if (fallback) {
+        showHint('原生播放失败，正在切换播放方式…');
+        fallback();
+        return;
+      }
       mediaHealthyRef.current = false;
       // 起播阶段的 video 元素级错误（MSE/解码偶发失败）：重建一次播放链路自愈，
       // 而不是直接钉死错误遮罩——重建后视频轨重新 append，黑屏有声即可解除
