@@ -121,7 +121,7 @@ export function PlayerShell({
   skipMark,
   autoSkipSegments,
   volumeBoost,
-  miniProgressBar = true,
+  miniProgressBar = false,
   pendingStart,
   onPendingStart,
   onPlayerApi,
@@ -570,7 +570,7 @@ export function PlayerShell({
     if (!containerRef.current || !propsRef.current.url) return;
     const initialUrl = propsRef.current.url;
     // ArtPlayer 默认 3 秒才隐藏控制栏；桌面失去鼠标悬停后缩短为 0.8 秒。
-    // 触屏没有 hover，自动隐藏会让按钮来不及点（issue #937）：改为常驻，
+    // 触屏点按唤出后保留 3 秒，桌面使用短延迟。
     // 由「点按视频 toggle」收起。CONTROL_HIDE_TIME 是 static，创建后修改立即生效。
     const touchPointer = prefersTouchPointer();
     Artplayer.CONTROL_HIDE_TIME = touchPointer ? TOUCH_CONTROL_HIDE_MS : DESKTOP_CONTROL_HIDE_MS;
@@ -595,7 +595,7 @@ export function PlayerShell({
       type: 'm3u8',
       volume: 0.8,
       autoplay: true,
-      pip: true,
+      pip: false,
       autoMini: !touchPointer && !window.matchMedia('(max-width: 1023px), (pointer: coarse)').matches,
       screenshot: true,
       setting: true,
@@ -619,6 +619,7 @@ export function PlayerShell({
       moreVideoAttr: { crossOrigin: 'anonymous', playsInline: true },
       // 上/下集放在播放键右侧：换集是看剧最高频的动作，不该让用户滚回页面下方找按钮
       controls: [
+        { name: 'native-pip', position: 'right', index: 31, html: '<span class="pip-host"></span>' },
         {
           name: 'prev-episode',
           index: 11,

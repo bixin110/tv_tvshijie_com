@@ -363,7 +363,7 @@ function WatchContent() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_clamp(300px,23vw,460px)] gap-4">
           <div className="contents lg:block">
             <div ref={playerFrameRef}>
-              <PicturePlayer enabled={Boolean(currentUrl)}>
+              <PicturePlayer enabled={Boolean(currentUrl)} label={videoTitle + (episodes.length > 1 || currentIndex > 0 ? ` · 第${currentIndex + 1}集` : '')} page="点播">
               {currentUrl ? (
                 <PlayerShell
                   onRequestSwitchSource={requestFallback}

@@ -536,8 +536,8 @@ describe('音量放大设置项', () => {
 });
 
 describe('底部细进度条设置项', () => {
-  it('miniProgressBar 出厂默认开启：多年既有行为，新增的只是可关闭的入口', () => {
-    expect(store().miniProgressBar).toBe(true);
+  it('miniProgressBar 默认关闭，播放时不常驻', () => {
+    expect(store().miniProgressBar).toBe(false);
   });
 
   it('miniProgressBar 可通过 updateSettings 切换（设置页与播放器共用同一份状态）', () => {
@@ -551,10 +551,10 @@ describe('底部细进度条设置项', () => {
     const options = useAppStore.persist.getOptions() as unknown as {
       partialize: (s: unknown) => Record<string, unknown>;
     };
+    store().updateSettings({ miniProgressBar: true });
     expect(options.partialize(store()).miniProgressBar).toBe(true);
     store().updateSettings({ miniProgressBar: false });
     expect(options.partialize(store()).miniProgressBar).toBe(false);
-    store().updateSettings({ miniProgressBar: true });
   });
 
   it('doubanCategories 默认提供 24 个栏目，updateSettings 可写入且 partialize 会持久化', () => {

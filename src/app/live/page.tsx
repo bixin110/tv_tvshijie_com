@@ -239,7 +239,7 @@ function LiveContent() {
           {/* 主栏：播放器 + 信息条 + 节目单 */}
           <div className="min-w-0">
             <div>
-              <PicturePlayer enabled={Boolean(currentUrl)}>
+              <PicturePlayer enabled={Boolean(currentUrl)} label={currentChannel?.name || ''} page={sports ? '体育直播' : '直播'}>
               {currentUrl ? (
                 <LivePlayer
                   url={currentUrl}

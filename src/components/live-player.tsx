@@ -277,7 +277,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
     const engine = engineOf(url);
     // 上一台/下一台：注册到播放器控制条（普通态与全屏均可见），未传不显示
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const controls: any[] = [];
+    const controls: any[] = [{ name: 'native-pip', position: 'right', index: 31, html: '<span class="pip-host"></span>' }];
     const channelBtnSvg = (path: string) =>
       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="${path}"/></svg>`;
     if (onPrevChannel) {
@@ -313,7 +313,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
       volume: 0.9,
       autoplay: true,
       // —— 直播态：关闭点播专属能力 ——
-      pip: true,
+      pip: false,
       screenshot: false,
       setting: false,
       playbackRate: false,

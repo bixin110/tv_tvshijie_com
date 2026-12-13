@@ -43,6 +43,7 @@ function HomeContent() {
   const active = channel ?? (mode === 'douban' ? '电影' : null);
   const urlQuery = searchParams.get('s') || '';
   const [browse, setBrowse] = useState(false);
+  useEffect(() => { document.title = (urlQuery ? '搜索 · ' + urlQuery : browse && active ? active + ' · 分类片库' : channel || '首页') + ' | 良家影视'; }, [urlQuery, channel, active, browse]);
   useEffect(() => setBrowse(false), [channel, urlQuery]);
   const router = useRouter();
   const { toast } = useToast();
