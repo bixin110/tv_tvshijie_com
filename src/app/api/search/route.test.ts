@@ -8,6 +8,11 @@ import type { SearchResponse, SearchStreamEvent, SourceConfig } from '@/lib/type
  * 失败源不影响整体、SSRF 字面量拒绝。上游一律 mock fetch，无真实网络。
  */
 
+// Keep the fake CMS hosts independent of local DNS. The real URL checks still run.
+vi.mock('node:dns/promises', () => ({
+  default: { lookup: async () => [{ address: '93.184.216.34', family: 4 }] },
+}));
+
 function cmsList(items: Array<Record<string, unknown>>, pagecount = 1): string {
   return JSON.stringify({ code: 1, pagecount, list: items });
 }
