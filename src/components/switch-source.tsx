@@ -1,4 +1,5 @@
 'use client';
+import { isAdultMedia } from '@/lib/adult-filter';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -126,6 +127,7 @@ export function SwitchSourceModal({
         running++;
         void api.detailSpeed(c.result.vodId, c.source, controller.signal).then(r => {
           if (cancelled) return;
+          if (store.yellowFilter && r.detail && isAdultMedia(r.detail.videoInfo)) return;
           const episodes = r.detail?.episodes ?? [];
           if (episodes.length && r.detail) {
             queryClient.setQueryData(['detail', c.source.key, c.result.vodId, c.source.url], r.detail);
@@ -142,6 +144,7 @@ export function SwitchSourceModal({
       for (const result of items) {
         const source = byKey.get(result.sourceKey);
         if (!source || (result.sourceUrl && result.sourceUrl !== source.url)) continue;
+        if (store.yellowFilter && isAdultMedia(result)) continue;
         const exact = sameFilm(result.name, title);
         if (!exact && (cached || !result.name.trim().startsWith(title))) continue;
         const key = source.key + ':' + result.vodId;
@@ -245,6 +248,10 @@ export function SwitchSourceModal({
     retestAbortRef.current = controller;
     try {
       const r = await api.detailSpeed(c.result.vodId, c.source, controller.signal);
+      if (store.yellowFilter && r.detail && isAdultMedia(r.detail.videoInfo)) {
+        setCandidates(prev => prev.filter(item => candidateKey(item) !== key));
+        return;
+      }
       if (controller.signal.aborted) return;
       setCandidates((prev) =>
         prev.map((x) =>

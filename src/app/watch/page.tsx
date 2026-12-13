@@ -1,4 +1,5 @@
 'use client';
+import { isAdultMedia } from '@/lib/adult-filter';
 import { usePageTitle } from '@/components/use-page-title';
 import { PicturePlayer } from '@/components/picture-player';
 
@@ -128,17 +129,20 @@ function WatchContent() {
     staleTime: 5 * 60_000,
   });
 
+  const adultBlocked = store.yellowFilter && Boolean(source?.isAdult ||
+    isAdultMedia({ title: titleParam }) || (detailQuery.data && isAdultMedia(detailQuery.data.videoInfo)));
   const episodes = useMemo(() => detailQuery.data?.episodes ?? [], [detailQuery.data]);
   const videoTitle = titleParam || detailQuery.data?.videoInfo?.title || '未知视频';
 
   // 当前播放地址：优先取剧集列表中的当前集，其次直连 URL 参数
   const currentUrl = useMemo(() => {
+    if (adultBlocked) return "";
     if (episodes.length > 0) {
       const idx = Math.min(Math.max(indexParam, 0), episodes.length - 1);
       return episodes[idx] || directUrl;
     }
     return directUrl;
-  }, [episodes, indexParam, directUrl]);
+  }, [episodes, indexParam, directUrl, adultBlocked]);
 
   const currentIndex = useMemo(() => {
     if (episodes.length > 0) return Math.min(Math.max(indexParam, 0), episodes.length - 1);
@@ -146,7 +150,7 @@ function WatchContent() {
   }, [episodes, indexParam]);
 
   const pageTitle = `${videoTitle}${episodes.length > 1 || currentIndex > 0 ? ` · 第${currentIndex + 1}集` : ''} | 点播 | 良家影视`;
-  usePageTitle(pageTitle);
+  usePageTitle(adultBlocked ? "内容已过滤 | 点播 | 良家影视" : pageTitle);
 
   useEffect(() => {
     attempted.current.clear();
@@ -166,8 +170,8 @@ function WatchContent() {
   }, [automatic, autoPaused, sourceKey, switchOpen, vodId]);
 
   useEffect(() => {
-    if (verified && !currentUrl && (detailQuery.isError || detailQuery.isSuccess)) requestFallback();
-  }, [verified, currentUrl, detailQuery.isError, detailQuery.isSuccess, requestFallback]);
+    if (verified && !adultBlocked && !currentUrl && (detailQuery.isError || detailQuery.isSuccess)) requestFallback();
+  }, [verified, adultBlocked, currentUrl, detailQuery.isError, detailQuery.isSuccess, requestFallback]);
 
   // 跳过片段按剧名记忆：换集不变，换源到同名资源也能命中。
   // 标题缺失（直连链接）时退回 source:vodId，至少保证本源本片可用。
@@ -315,6 +319,15 @@ function WatchContent() {
     );
   }
 
+  if (adultBlocked) {
+    return <div className="flex-1 grid place-items-center px-4 py-12">
+      <div className="space-y-3 text-center">
+        <p role="status">该影片已被成人内容过滤隐藏。</p>
+        <Link href="/" className="btn-primary">返回首页</Link>
+      </div>
+    </div>;
+  }
+
   if (!source) {
     return (
       <div className="flex-1 flex items-center justify-center px-4">
@@ -373,7 +386,7 @@ function WatchContent() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_clamp(300px,23vw,460px)] gap-4">
           <div className="contents lg:block">
             <div ref={playerFrameRef}>
-              <PicturePlayer enabled={Boolean(currentUrl)} fullscreenTitle={pageTitle}>
+              <PicturePlayer enabled={Boolean(currentUrl)}>
               {currentUrl ? (
                 <PlayerShell
                   onRequestSwitchSource={requestFallback}

@@ -10,7 +10,7 @@ type SafariVideo = HTMLVideoElement & {
   webkitSupportsPresentationMode?: (mode: string) => boolean;
 };
 
-export function PicturePlayer({ enabled, children, fullscreenTitle }: { enabled: boolean; children: ReactNode; fullscreenTitle?: string }) {
+export function PicturePlayer({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
@@ -79,8 +79,6 @@ export function PicturePlayer({ enabled, children, fullscreenTitle }: { enabled:
           <path d="M10 19H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3M6 8l4 4m0-4v4H6"/><rect x="13" y="12" width="9" height="7" rx="1.5"/>
         </svg>
       </button>, host)}
-    {fullscreenTitle && host?.closest(".art-video-player") && createPortal(
-      <div className="player-fullscreen-title">{fullscreenTitle}</div>, host.closest(".art-video-player")!)}
     {message && <span role="status" className="text-xs text-muted">{message}</span>}
   </>;
 }

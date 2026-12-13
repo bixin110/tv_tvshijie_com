@@ -16,9 +16,9 @@ interface SearchBody {
 /** 搜索结果短缓存：同一关键词 + 同一组源在 TTL 内直接返回（播放页返回搜索页等场景） */
 const SEARCH_CACHE_TTL = 60 * 1000;
 
-/** 缓存键：wd + 成人过滤 + 排序后的源地址集合（直接用完整字符串，避免哈希碰撞串缓存） */
+/** 缓存键：wd + 成人过滤 + 源标识、地址及成人标记（避免复用过滤条件不同的结果） */
 function searchCacheKey(wd: string, sources: SourceConfig[], filterAdult: boolean): string {
-  const urls = sources.map((s) => s.url.replace(/\/+$/, '')).sort().join('|');
+  const urls = JSON.stringify(sources.map(s => [s.key, s.url, Boolean(s.isAdult)]));
   return `search:${wd}\n${filterAdult ? 1 : 0}\n${urls}`;
 }
 

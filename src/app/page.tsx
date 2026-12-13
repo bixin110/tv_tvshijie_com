@@ -1,4 +1,5 @@
 'use client';
+import { filterAdultResults } from '@/lib/adult-filter';
 import { usePageTitle } from '@/components/use-page-title';
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -93,7 +94,7 @@ function HomeContent() {
   }, [customAPIs, envSources, selectedKeys, subscriptions]);
   // 源地址 / 订阅启停 / 勾选集合变化时缓存必须失效；健康度变化不进 key。
   const querySourceSignature = useMemo(
-    () => querySources.map((s) => `${s.key}:${s.url}`).join('|'),
+    () => querySources.map((s) => `${s.key}:${s.url}:${Boolean(s.isAdult)}`).join('|'),
     [querySources]
   );
   const disabledSources = useMemo(
@@ -165,8 +166,8 @@ function HomeContent() {
     [streamedOutcomes]
   );
   const list = useMemo(
-    () => searchQuery.data?.list ?? (isSearching ? streamedList : []),
-    [searchQuery.data, isSearching, streamedList]
+    () => filterAdultResults(searchQuery.data?.list ?? (isSearching ? streamedList : []), yellowFilter),
+    [searchQuery.data, isSearching, streamedList, yellowFilter]
   );
   const failures =
     searchQuery.data?.failures ??

@@ -245,20 +245,7 @@ body {
   .art-video-player .art-control-airplay { display: none !important; }
 }
 
-.player-fullscreen-title {
-  display: none;
-  position: absolute;
-  inset-inline: 0;
-  bottom: 64px;
-  z-index: 20;
-  padding: 0.5rem 1rem;
-  background: rgb(0 0 0 / 65%);
-  color: white;
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-
-.art-video-player:is(:fullscreen, .art-fullscreen, .art-fullscreen-web).art-control-show .player-fullscreen-title {
-  display: block;
+/* 全屏使用同一套播放控件，收起时连同迷你进度条一起隐藏。 */
+.art-video-player:is(:fullscreen, .art-fullscreen, .art-fullscreen-web):not(.art-control-show) .art-bottom {
+  visibility: hidden;
 }

@@ -964,30 +964,43 @@ export function PlayerShell({
     let originalRate = 1.0;
     const el = containerRef.current;
 
-    // 全屏时播放器覆盖整个视口，无法依赖 mouseleave 判断“移出播放器”。
-    // 改为按鼠标活动计时：停止移动后快速收起控制栏，移动时立即显示。
+    const player = art.template.$player;
     let controlHideTimer: ReturnType<typeof setTimeout> | null = null;
-    const showControlsOnPointerMove = () => {
-      art.controls.show = true;
-      if (controlHideTimer) clearTimeout(controlHideTimer);
-      controlHideTimer = setTimeout(() => {
-        if (!art.setting.show && !el?.querySelector('.art-control-progress:hover')) {
-          art.controls.show = false;
-        }
-      }, 800);
-    };
-    const hideControlsOnMouseLeave = () => {
+    const clearControlHide = () => {
       if (controlHideTimer) clearTimeout(controlHideTimer);
       controlHideTimer = null;
-      art.controls.show = false;
     };
-    // 触屏不监听 mousemove/mouseleave，也跳过初始显示：iOS 点按视频的合成事件
-    // 序列是 mousemove → click，若 mousemove 先把 show 置 true，紧跟的 ArtPlayer
-    // click toggle 会把它翻回 false——控制栏「闪一下即隐」，正是 issue #937 的病灶
+    const scheduleControlHide = () => {
+      clearControlHide();
+      if (!art.playing) return;
+      controlHideTimer = setTimeout(() => {
+        if (!art.setting.show && art.playing &&
+            (touchPointer || !player.querySelector('.art-control-progress:hover'))) {
+          art.controls.show = false;
+        }
+      }, touchPointer ? TOUCH_CONTROL_HIDE_MS : DESKTOP_CONTROL_HIDE_MS);
+    };
+    const showControlsOnPointerMove = () => {
+      art.controls.show = true;
+      scheduleControlHide();
+    };
+    const hideControlsOnMouseLeave = () => {
+      clearControlHide();
+      if (art.playing && !art.setting.show) art.controls.show = false;
+    };
+    art.on('control', (show: boolean) => {
+      if (show) scheduleControlHide();
+      else clearControlHide();
+    });
+    art.on('video:playing', scheduleControlHide);
+    art.on('fullscreen', scheduleControlHide);
+    art.on('fullscreenWeb', scheduleControlHide);
     if (!touchPointer) {
-      el?.addEventListener('mousemove', showControlsOnPointerMove);
-      el?.addEventListener('mouseleave', hideControlsOnMouseLeave);
-      showControlsOnPointerMove();
+      // 网页全屏会移动播放器 DOM，监听播放器本身仍可接收鼠标事件。
+      player.addEventListener('mousemove', showControlsOnPointerMove);
+      player.addEventListener('mouseleave', hideControlsOnMouseLeave);
+    } else {
+      player.addEventListener('touchend', scheduleControlHide, { passive: true });
     }
 
     const onTouchStart = (e: TouchEvent) => {
@@ -1072,9 +1085,10 @@ export function PlayerShell({
       el?.removeEventListener('touchmove', onTouchMove);
       el?.removeEventListener('contextmenu', onContextMenu);
       art.video?.removeEventListener('resize', reportVideoHeight);
-      el?.removeEventListener('mousemove', showControlsOnPointerMove);
-      el?.removeEventListener('mouseleave', hideControlsOnMouseLeave);
-      if (controlHideTimer) clearTimeout(controlHideTimer);
+      player.removeEventListener('mousemove', showControlsOnPointerMove);
+      player.removeEventListener('mouseleave', hideControlsOnMouseLeave);
+      player.removeEventListener('touchend', scheduleControlHide);
+      clearControlHide();
       restoreCleanupRef.current?.();
       restoreCleanupRef.current = null;
       Artplayer.CONTROL_HIDE_TIME = ART_DEFAULT_CONTROL_HIDE_MS;

@@ -1,4 +1,5 @@
 'use client';
+import { isAdultMedia } from '@/lib/adult-filter';
 
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -26,6 +27,7 @@ export default function VideoShelf({ similar = false, title = '', kind = '', ser
   similar?: boolean; title?: string; kind?: string; series?: boolean;
 }) {
   const router = useRouter();
+  const yellowFilter = useAppStore(s => s.yellowFilter);
   const enabled = useAppStore(s => s.doubanEnabled);
   const ref = useRef<HTMLElement>(null);
   const [cols, setCols] = useState(2);
@@ -55,7 +57,7 @@ export default function VideoShelf({ similar = false, title = '', kind = '', ser
   const seen = new Set([current]);
   const primary = (query.data?.items ?? []).filter(item => {
     const key = normalize(item.title);
-    if (!key || seen.has(key)) return false;
+    if (!key || seen.has(key) || (yellowFilter && isAdultMedia(item))) return false;
     seen.add(key);
     return true;
   });
@@ -68,7 +70,7 @@ export default function VideoShelf({ similar = false, title = '', kind = '', ser
   if (!enabled) return null;
   const items = primary.concat((extra.data?.items ?? []).filter(item => {
     const key = normalize(item.title);
-    if (!key || seen.has(key)) return false;
+    if (!key || seen.has(key) || (yellowFilter && isAdultMedia(item))) return false;
     seen.add(key);
     return true;
   }));

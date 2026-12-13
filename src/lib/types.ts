@@ -26,6 +26,7 @@ export interface SearchResultItem {
 }
 
 export interface VideoInfo {
+  isAdult?: boolean;
   title?: string;
   cover?: string;
   desc?: string;

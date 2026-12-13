@@ -1,4 +1,5 @@
 'use client';
+import { filterAdultResults } from '@/lib/adult-filter';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -38,6 +39,7 @@ export function RecommendSection({ onPick, channel, limited }: { limited?: boole
  * 空页/完全重复页停止；下一页失败时保留现有卡片，用户可以重试。
  */
 function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean; channel?: Channel; onPick: (title: string) => void }) {
+  const yellowFilter = useAppStore(s => s.yellowFilter);
   const rawCategories = useAppStore((s) => s.doubanCategories);
   // 编辑中的空名称/空标签条目不会进入首页；填完即自动生效
   const categories = useMemo(() => {
@@ -57,7 +59,7 @@ function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean
     retry: false,
   });
 
-  const items = useMemo(() => mergeRecommendationPages(query.data?.pages ?? []), [query.data]);
+  const items = useMemo(() => filterAdultResults(mergeRecommendationPages(query.data?.pages ?? []), yellowFilter), [query.data, yellowFilter]);
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query;
 
   useEffect(() => {
@@ -117,6 +119,7 @@ function DoubanView({ onPick, channel = '电影', limited }: { limited?: boolean
 
 /** Bangumi 每日放送：星期筛选，一次拉全量无分页 */
 function BangumiView({ onPick }: { onPick: (title: string) => void }) {
+  const yellowFilter = useAppStore(s => s.yellowFilter);
   const [weekday, setWeekday] = useState<number | 'all'>('all');
 
   const query = useQuery({
@@ -151,7 +154,7 @@ function BangumiView({ onPick }: { onPick: (title: string) => void }) {
         <GridSkeleton />
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(145px,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 lg:gap-4">
-          {items.map((item) => (
+          {filterAdultResults(items, yellowFilter).map((item) => (
             <DoubanCard key={item.id} item={item} onClick={() => onPick(item.title)} />
           ))}
         </div>
@@ -180,7 +183,8 @@ function HotListView({ onPick }: { onPick: (title: string) => void }) {
     queryFn: ({ signal }) => api.hotList(listId, signal),
   });
 
-  const items = query.data?.items ?? [];
+  const yellowFilter = useAppStore(s => s.yellowFilter);
+  const items = filterAdultResults(query.data?.items ?? [], yellowFilter);
 
   return (
     <section aria-label="影视榜单推荐">

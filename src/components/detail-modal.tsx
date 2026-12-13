@@ -1,4 +1,5 @@
 'use client';
+import { isAdultMedia } from '@/lib/adult-filter';
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -89,6 +90,16 @@ export function DetailModal({ item, onClose }: { item: SearchResultItem | null; 
   }, [item, onClose]);
 
   if (!item) return null;
+
+  if (store.yellowFilter && (isAdultMedia(item) || (detail && isAdultMedia(detail.videoInfo)))) {
+    return <div className="fixed inset-0 z-[100] grid place-items-center bg-black/60 p-4" onClick={onClose}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label="成人内容过滤"
+        className="space-y-3 rounded-xl bg-surface-raised p-5 text-center" onClick={e => e.stopPropagation()}>
+        <p>该影片已被成人内容过滤隐藏。</p>
+        <button type="button" className="btn-primary" onClick={onClose}>关闭</button>
+      </div>
+    </div>;
+  }
 
   const episodes = detail ? (reversed ? [...detail.episodes].reverse() : detail.episodes) : [];
   const info = detail?.videoInfo;
