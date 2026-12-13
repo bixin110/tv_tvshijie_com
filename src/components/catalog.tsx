@@ -1,22 +1,38 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Picker } from './picker';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { catalogFields, needsCatalogPage, matches, type Channel, type Entry } from '@/lib/catalog';
 import type { SearchResultItem, SourceConfig } from '@/lib/types';
 import { DoubanCard } from './video-card';
 
+const filterParams = ['catalogType', 'catalogRegion', 'catalogYear', 'catalogPerson'];
+
+function updateCatalogUrl(update: (params: URLSearchParams) => void) {
+  const url = new URL(window.location.href);
+  update(url.searchParams);
+  window.history.replaceState(window.history.state, '', url);
+}
+
 export default function Catalog({ sources, channel, filter, onPick }: {
   sources: SourceConfig[]; channel: Channel; filter: boolean; onPick: (item: SearchResultItem) => void;
 }) {
-  const [key, setKey] = useState('');
+  const params = useSearchParams();
+  const key = params.get('catalogSource');
   const available = sources.filter(s => !filter || !s.isAdult);
   const source = available.find(s => s.key === key) ?? available[0];
   if (!source) return <p className="clear-both py-6">请在设置中启用可用片源。</p>;
   return <section className="clear-both">
     <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1 sm:max-w-sm">
-        <Picker label="片源" options={available} value={source.key} choose={setKey} />
+        <Picker label="片源" options={available} value={source.key} choose={next => {
+          if (next === source.key) return;
+          updateCatalogUrl(params => {
+            params.set('catalogSource', next);
+            filterParams.forEach(param => params.delete(param));
+          });
+        }} />
       </div>
       <span className="shrink-0 text-xs text-muted">{available.length} 个片源</span>
     </div>
@@ -27,7 +43,19 @@ export default function Catalog({ sources, channel, filter, onPick }: {
 function Results({ source, channel, filter, onPick }: {
   source: SourceConfig; channel: Channel; filter: boolean; onPick: (item: SearchResultItem) => void;
 }) {
-  const [values, setValues] = useState(['', '', '', '']);
+  const params = useSearchParams();
+  const values = filterParams.map(param =>
+    params.get('catalogSource') === source.key ? params.get(param) ?? '' : ''
+  );
+  const setValues = (next: string[]) => {
+    updateCatalogUrl(params => {
+      params.set('catalogSource', source.key);
+      filterParams.forEach((param, index) => {
+        if (next[index]) params.set(param, next[index]);
+        else params.delete(param);
+      });
+    });
+  };
   const categories = useQuery({
     queryKey: ['catalog-types', source.url],
     enabled: channel !== '按片源', retry: false, staleTime: 3600000,
@@ -48,7 +76,8 @@ function Results({ source, channel, filter, onPick }: {
   const selectedType = fallback ? undefined : typeId;
   const query = useInfiniteQuery({
     enabled: !categories.isLoading,
-    queryKey: ['catalog', source.url, filter, selectedType], initialPageParam: 1, staleTime: 300000, retry: false,
+    queryKey: ['catalog', source.url, filter, selectedType], initialPageParam: 1, staleTime: 300000, gcTime: 60 * 60_000,
+    refetchOnMount: false, retry: false,
     queryFn: async ({ pageParam, signal }): Promise<{ rows: Entry[]; more: boolean }> => {
       const res = await fetch('/api/catalog', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: source.url, page: pageParam, filter, typeId: selectedType }) });
