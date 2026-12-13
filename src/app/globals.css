@@ -238,9 +238,10 @@ body {
   .sidebar-posters > .animate-pulse { aspect-ratio: auto; }
 }
 
-/* Keep the source aspect ratio in the player's default mode. */
-.art-video-player:not([data-aspect-ratio]) video {
-  object-fit: contain;
+/* ArtPlayer ratio presets may resize the box, but must never stretch the video inside it. */
+.art-video-player video.art-video {
+  object-fit: contain !important;
+  object-position: center;
 }
 
 .art-video-player .pip-host { display: block; width: 100%; height: 100%; }
