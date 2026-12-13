@@ -1,6 +1,6 @@
 'use client';
 
-import { attachQqVideoFit, qqVideoAttributes } from '@/lib/qq-video-fit';
+import { applyQqVideoAttributes, attachQqVideoFit, qqVideoAttributes } from '@/lib/qq-video-fit';
 import { HLS_UNSUPPORTED, selectHlsPlayback } from '@/lib/hls-playback';
 
 import { PlayerPoster } from './player-poster';
@@ -352,20 +352,24 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel, volumeBoo
       theme: '#2563eb',
       controls,
       lang: navigator.language.toLowerCase().startsWith('zh') ? 'zh-cn' : 'en',
-      moreVideoAttr: { playsInline: true, ...qqAttributes },
+      moreVideoAttr: { playsInline: true },
       customType: {
         m3u8: (video: HTMLVideoElement) => {
+          applyQqVideoAttributes(video, qqAttributes);
           setupHls(video, url, 'direct');
         },
         flv: (video: HTMLVideoElement) => {
+          applyQqVideoAttributes(video, qqAttributes);
           void setupFlv(video, url, true);
         },
         mp4: (video: HTMLVideoElement) => {
+          applyQqVideoAttributes(video, qqAttributes);
           setupNative(video, url, true);
         },
       },
     });
     artRef.current = art;
+    applyQqVideoAttributes(art.video, qqAttributes);
     const detachQqVideoFit = qqAttributes['x5-video-player-type']
       ? attachQqVideoFit(art.video, art.template.$player)
       : undefined;

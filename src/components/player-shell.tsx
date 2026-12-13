@@ -1,6 +1,6 @@
 'use client';
 
-import { attachQqVideoFit, qqVideoAttributes } from '@/lib/qq-video-fit';
+import { applyQqVideoAttributes, attachQqVideoFit, qqVideoAttributes } from '@/lib/qq-video-fit';
 import { HLS_UNSUPPORTED, selectHlsPlayback } from '@/lib/hls-playback';
 
 import { PlayerPoster } from './player-poster';
@@ -642,7 +642,6 @@ export function PlayerShell({
       moreVideoAttr: {
         crossOrigin: 'anonymous',
         playsInline: true,
-        ...qqAttributes,
       },
       // 上/下集放在播放键右侧：换集是看剧最高频的动作，不该让用户滚回页面下方找按钮
       controls: [
@@ -670,11 +669,13 @@ export function PlayerShell({
       ],
       customType: {
         m3u8: (video: HTMLVideoElement, mediaUrl: string) => {
+          applyQqVideoAttributes(video, qqAttributes);
           setupHls(video, mediaUrl, true);
         },
       },
     });
     artRef.current = art;
+    applyQqVideoAttributes(art.video, qqAttributes);
     const detachQqVideoFit = qqAttributes['x5-video-player-type']
       ? attachQqVideoFit(art.video, art.template.$player)
       : undefined;

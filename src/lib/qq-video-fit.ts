@@ -4,6 +4,11 @@ export function qqVideoAttributes(userAgent: string): Record<string, string> {
     : {};
 }
 
+// ArtPlayer's moreVideoAttr assigns properties, which do not reflect X5 attributes.
+export function applyQqVideoAttributes(video: Pick<HTMLVideoElement, 'setAttribute'>, attributes: Record<string, string>) {
+  for (const [name, value] of Object.entries(attributes)) video.setAttribute(name, value);
+}
+
 export function attachQqVideoFit(video: HTMLVideoElement, frame: HTMLElement) {
   const sync = () => {
     const { videoWidth, videoHeight } = video;
