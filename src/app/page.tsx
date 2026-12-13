@@ -390,7 +390,7 @@ function HomeContent() {
             <button className="aria-pressed:text-accent" aria-pressed={!browse} onClick={() => setBrowse(false)}>精选推荐</button>
             <button className="aria-pressed:text-accent" aria-pressed={browse} onClick={() => setBrowse(true)}>分类片库</button>
           </div>}
-          {active && (active === '按片源' || browse) ? <Catalog channel={'按片源'} sources={querySources} filter={yellowFilter} onPick={setDetailItem} /> : <RecommendSection channel={active}
+          {active && (active === '按片源' || browse) ? <Catalog sources={querySources} filter={yellowFilter} onPick={setDetailItem} /> : <RecommendSection channel={active}
             onPick={(title) => {
               setInput(title);
               runSearch(title);

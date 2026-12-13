@@ -1,6 +1,6 @@
 import { guardRequest } from '@/lib/api-guard';
 import { fetchUpstream, getCache, setCache } from '@/lib/fetch-utils';
-import { cmsRequestHeaders, filterAdultResults, parseSearchList } from '@/lib/cms-parser';
+import { cmsRequestHeaders, filterAdultResults, isAdultContent, parseSearchList } from '@/lib/cms-parser';
 
 export async function POST(req: Request) {
   const denied = guardRequest(req);
@@ -22,15 +22,17 @@ export async function POST(req: Request) {
     if (!response.ok) throw new Error();
     const data = await response.json();
     if (categories) {
-      const types: Record<string, string> = {};
+      const types = new Map<string, { key: string; name: string }>();
       for (const c of Array.isArray(data.class) ? data.class : []) {
         const name = String(c?.type_name ?? '').trim();
-        if (/^(电影|电影片|电视剧|连续剧|动漫|动漫片|综艺|综艺片|纪录片)$/.test(name) && /^[1-9]\d{0,7}$/.test(c.type_id)) {
-          types[name] = String(c.type_id);
+        const key = String(c?.type_id ?? '');
+        if (name && /^[1-9]\d{0,7}$/.test(key) && (filter === false || !isAdultContent(name))) {
+          types.set(key, { key, name });
         }
       }
-      setCache(cacheKey, types, 60_000);
-      return Response.json(types, { headers });
+      const options = [...types.values()];
+      setCache(cacheKey, options, 60_000);
+      return Response.json(options, { headers });
     }
     if (!Array.isArray(data.list)) throw new Error();
     const rows = parseSearchList(data, { key: '', name: '', url }).map((item, i) => {
@@ -39,7 +41,12 @@ export async function POST(req: Request) {
         year: String(row.vod_year || row.year || row.vod_pubdate || ''), genre: String(row.vod_class || row.genre || ''),
         cast: [row.vod_actor || row.actor, row.vod_director || row.director].filter(Boolean).join(',') };
     });
-    const result = { rows: filterAdultResults(rows, filter !== false), more: rows.length > 0 && page < Number(data.pagecount) };
+    const requestedType = target.searchParams.get('t');
+    const matchingRows = requestedType ? rows.filter((_, index) => {
+      const upstreamType = data.list[index]?.type_id;
+      return upstreamType == null || String(upstreamType) === requestedType;
+    }) : rows;
+    const result = { rows: filterAdultResults(matchingRows, filter !== false), more: rows.length > 0 && page < Number(data.pagecount) };
     setCache(cacheKey, result, 20_000);
     return Response.json(result, { headers });
   } catch {

@@ -1,13 +1,12 @@
 'use client';
-import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Picker } from './picker';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { catalogFields, needsCatalogPage, matches, type Channel, type Entry } from '@/lib/catalog';
+import { catalogFields, type Entry } from '@/lib/catalog';
 import type { SearchResultItem, SourceConfig } from '@/lib/types';
 import { DoubanCard } from './video-card';
 
-const filterParams = ['catalogType', 'catalogRegion', 'catalogYear', 'catalogPerson'];
+const filterParams = ['catalogTypeId', 'catalogRegion', 'catalogYear', 'catalogPerson'];
 
 function updateCatalogUrl(update: (params: URLSearchParams) => void) {
   const url = new URL(window.location.href);
@@ -16,8 +15,8 @@ function updateCatalogUrl(update: (params: URLSearchParams) => void) {
   window.history.replaceState(null, '', url);
 }
 
-export default function Catalog({ sources, channel, filter, onPick }: {
-  sources: SourceConfig[]; channel: Channel; filter: boolean; onPick: (item: SearchResultItem) => void;
+export default function Catalog({ sources, filter, onPick }: {
+  sources: SourceConfig[]; filter: boolean; onPick: (item: SearchResultItem) => void;
 }) {
   const params = useSearchParams();
   const key = params.get('catalogSource');
@@ -37,12 +36,12 @@ export default function Catalog({ sources, channel, filter, onPick }: {
       </div>
       <span className="shrink-0 text-xs text-muted">{available.length} 个片源</span>
     </div>
-    <Results key={source.url + filter} {...{source, channel, filter, onPick}} />
+    <Results key={source.url + filter} {...{source, filter, onPick}} />
   </section>;
 }
 
-function Results({ source, channel, filter, onPick }: {
-  source: SourceConfig; channel: Channel; filter: boolean; onPick: (item: SearchResultItem) => void;
+function Results({ source, filter, onPick }: {
+  source: SourceConfig; filter: boolean; onPick: (item: SearchResultItem) => void;
 }) {
   const params = useSearchParams();
   const values = filterParams.map(param =>
@@ -58,26 +57,23 @@ function Results({ source, channel, filter, onPick }: {
     });
   };
   const categories = useQuery({
-    queryKey: ['catalog-types', source.url],
-    enabled: channel !== '按片源', retry: false, staleTime: 3600000,
-    queryFn: async ({ signal }): Promise<Record<string, string>> => {
+    queryKey: ['catalog-types', source.url, filter],
+    retry: false, staleTime: 3600000,
+    queryFn: async ({ signal }): Promise<{ key: string; name: string }[]> => {
       const res = await fetch('/api/catalog', {
         method: 'POST', signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: source.url, page: 1, categories: true }),
+        body: JSON.stringify({ url: source.url, page: 1, categories: true, filter }),
       });
-      if (!res.ok) return {};
+      if (!res.ok) throw new Error();
       return res.json();
     },
   });
-  const types = categories.data ?? {};
-  const typeId = channel === '按片源' ? undefined : types[channel] ??
-    (channel === '电视剧' ? types['连续剧'] : types[channel + '片']);
-  const [fallback, setFallback] = useState(false);
-  const selectedType = fallback ? undefined : typeId;
+  const types = categories.data ?? [];
+  const selectedType = types.find(type => type.key === values[0])?.key;
   const query = useInfiniteQuery({
-    enabled: !categories.isLoading,
-    queryKey: ['catalog', source.url, filter, selectedType], initialPageParam: 1, staleTime: 300000, gcTime: 60 * 60_000,
+    enabled: Boolean(selectedType),
+    queryKey: ['catalog-by-type', source.url, filter, selectedType], initialPageParam: 1, staleTime: 300000, gcTime: 60 * 60_000,
     refetchOnMount: false, retry: false,
     queryFn: async ({ pageParam, signal }): Promise<{ rows: Entry[]; more: boolean }> => {
       const res = await fetch('/api/catalog', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
@@ -87,39 +83,47 @@ function Results({ source, channel, filter, onPick }: {
     },
     getNextPageParam: (last, pages) => last.more && !pages.slice(0,-1).some(p => p.rows.length && p.rows.map(r => r.vodId).join() === last.rows.map(r => r.vodId).join()) ? pages.length + 1 : undefined,
   });
-  const rows = [...new Map(query.data?.pages.flatMap(p => p.rows).filter(r => matches(channel, r) && r.name && r.vodId).map(r => [r.vodId, r])).values()];
-  const { fetchNextPage, isFetching, hasNextPage, isError } = query;
-  const loaded = query.data?.pages.length ?? 0;
-  useEffect(() => {
-    if (categories.isLoading || isFetching || !needsCatalogPage(channel, rows.length, loaded)) return;
-    if (selectedType && !rows.length && (loaded || isError)) {
-      setFallback(true);
-    } else if (!isError && hasNextPage) {
-      void fetchNextPage({ cancelRefetch: false });
-    }
-  }, [categories.isLoading, isFetching, rows.length, channel, selectedType, loaded, isError, hasNextPage, fetchNextPage]);
+  const rows = [...new Map(query.data?.pages.flatMap(p => p.rows).filter(r => r.name && r.vodId).map(r => [r.vodId, r])).values()];
+  const { isFetching } = query;
   const fields = catalogFields;
-  const found = rows.filter(r => fields(r).every((list,i) => !values[i] || list.includes(values[i])));
+  const found = rows.filter(row => fields(row).slice(1).every((list, i) =>
+    !values[i + 1] || list.includes(values[i + 1])
+  ));
   return <>
     <div className="grid grid-cols-2 gap-2 my-3 text-sm sm:grid-cols-4">
-      {['类型','地区','年份','明星 / 导演'].map((label,i) => {
+      {types.length > 0 && (
+        <Picker label="类型" options={[{ key: '', name: '请选择类型' }, ...types]}
+          value={selectedType ?? ''} choose={key => {
+            if (key !== selectedType) setValues([key, '', '', '']);
+          }} />
+      )}
+      {selectedType && ['地区','年份','明星 / 导演'].map((label, index) => {
+        const i = index + 1;
         const options = [...new Set(rows.flatMap(r => fields(r)[i]))].sort();
         if (i === 2) options.reverse();
         return <Picker key={label} label={label} value={values[i]}
           options={[{key: '', name: '全部'}, ...options.map(name => ({key: name, name}))]}
           choose={key => setValues(values.map((v,j) => j === i ? key : v))} />;
       })}
-      <button className="col-span-full justify-self-end px-2 py-1 text-accent" onClick={() => setValues(['','','',''])}>重置</button>
+      {selectedType && <button className="col-span-full justify-self-end px-2 py-1 text-accent"
+        onClick={() => setValues([selectedType, '', '', ''])}>重置筛选</button>}
     </div>
-    <p role="status" className="text-xs text-muted mb-4">{categories.isLoading || (isFetching && !rows.length) ? '正在读取片源…' : !rows.length ? '当前片源已加载的页面暂无匹配，请加载更多或换源。' : `${isFetching ? '正在补充影片 · ' : ''}已加载的${channel === '按片源' ? '影片' : channel} · 匹配 ${found.length} / ${rows.length} 部`}</p>
+    <div role="status" className="mb-4 text-xs text-muted">
+      {categories.isPending ? '正在读取影片类型…'
+        : categories.isError ? <button onClick={() => void categories.refetch()}>类型加载失败，点击重试</button>
+        : !types.length ? '这个片源没有返回分类，请切换片源。'
+        : !selectedType ? '请选择类型，再加载影片。'
+        : isFetching && !rows.length ? '正在加载所选类型…'
+        : `已加载 ${rows.length} 部影片，匹配 ${found.length} 部`}
+    </div>
     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(145px,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 lg:gap-4">
       {found.map(item => <DoubanCard key={item.vodId} item={{ title: item.name, cover: item.pic || '' }}
         onClick={() => onPick({ ...item, sourceName: source.name, sourceKey: source.key, isAdult: source.isAdult })} />)}
     </div>
-    <div className="text-center py-5 text-sm">
+    {selectedType && <div className="text-center py-5 text-sm">
       {query.isError ? <button onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}>片源暂不可用，点击重试或切换片源</button>
         : query.hasNextPage ? <button className="btn-ghost" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>{query.isFetching ? '加载中…' : '加载更多影片'}</button>
         : !query.isLoading && !found.length && '暂无匹配影片，请重置筛选或更换片源。'}
-    </div>
+    </div>}
   </>;
 }
