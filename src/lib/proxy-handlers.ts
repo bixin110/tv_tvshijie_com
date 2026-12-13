@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { guardRequest, jsonError } from '@/lib/api-guard';
 import { checkLiveUrlAllowed, isValidProxyUrl } from '@/lib/ssrf';
 import { fetchWithSafeRedirects } from '@/lib/fetch-utils';
-import { rewriteM3u8, LIVE_STREAM_BASE } from '@/lib/m3u8';
+import { rewriteM3u8, stripAdGroups, LIVE_STREAM_BASE } from '@/lib/m3u8';
 
 /**
  * 代理目标地址的两种传入形式：
@@ -146,7 +146,10 @@ export async function handleProxyRequest(req: Request, targetUrl: string): Promi
   // m3u8 文本：重写为代理地址（以重定向后的最终 URL 为 base 解析相对地址）
   if (isM3u8) {
     const text = await response.text();
-    return new NextResponse(rewriteM3u8(text, finalUrl), {
+    const filterAds = new URL(req.url).searchParams.get('filterAds') === '1';
+    const playlist = filterAds ? stripAdGroups(text) : text;
+    const prefix = filterAds ? '/api/proxy?filterAds=1&url=' : undefined;
+    return new NextResponse(rewriteM3u8(playlist, finalUrl, 0, prefix), {
       status: response.status,
       headers: {
         'Content-Type': 'application/vnd.apple.mpegurl',

@@ -299,6 +299,31 @@ function stripLeadingDisc(content: string): string {
   return kept.length === lines.length ? content : kept.join('\n');
 }
 
+/** A VOD can start with explicitly marked ad segments before its first discontinuity. */
+function stripMarkedPreroll(content: string): string {
+  const lines = content.split('\n');
+  if (!lines.some(line => line.trim() === '#EXT-X-ENDLIST')) return content;
+  const first = lines.findIndex(line => line.startsWith('#EXTINF:'));
+  const boundary = lines.findIndex(line => line.trim() === '#EXT-X-DISCONTINUITY');
+  if (first < 0 || boundary <= first || !lines.slice(boundary + 1).some(line => line.startsWith('#EXTINF:'))) {
+    return content;
+  }
+  let count = 0;
+  for (let i = first; i < boundary; i += 2) {
+    if (!lines[i].startsWith('#EXTINF:') || !/\/ads?\//i.test(lines[i + 1]?.trim() ?? '')) return content;
+    count++;
+  }
+  const headers = lines.slice(0, first);
+  const sequence = headers.findIndex(line => line.startsWith('#EXT-X-MEDIA-SEQUENCE:'));
+  if (sequence < 0) headers.push(`#EXT-X-MEDIA-SEQUENCE:${count}`);
+  else {
+    const original = Number(headers[sequence].split(':')[1]);
+    if (!Number.isSafeInteger(original + count)) return content;
+    headers[sequence] = `#EXT-X-MEDIA-SEQUENCE:${original + count}`;
+  }
+  return headers.concat(lines.slice(boundary)).join('\n');
+}
+
 /**
  * 广告过滤总入口（播放 loader 与下载解析共用），按可靠度依次：
  * 1. URL 特征中插段（adjump 等，任意位置）；
@@ -308,5 +333,5 @@ function stripLeadingDisc(content: string): string {
  */
 export function stripAdGroups(m3u8Content: string): string {
   if (!m3u8Content) return '';
-  return stripLeadingDisc(stripLeadAdGroup(stripInterstitialAdGroups(stripMarkedAdGroups(m3u8Content))));
+  return stripLeadingDisc(stripLeadAdGroup(stripInterstitialAdGroups(stripMarkedAdGroups(stripMarkedPreroll(m3u8Content)))));
 }

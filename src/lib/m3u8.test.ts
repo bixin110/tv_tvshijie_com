@@ -309,3 +309,19 @@ describe('parseM3u8Playlist · 片头广告剔除', () => {
     expect(parsed.segments).toHaveLength(2);
   });
 });
+
+it('removes a marked preroll before the first discontinuity and preserves AES sequence numbers', () => {
+  const playlist = [
+    '#EXTM3U', '#EXT-X-MEDIA-SEQUENCE:10',
+    '#EXTINF:2,', '/mov/AD/first.ts',
+    '#EXTINF:2,', '/mov/AD/second.ts',
+    '#EXT-X-DISCONTINUITY', '#EXT-X-KEY:METHOD=AES-128,URI="key"',
+    '#EXTINF:6.6,', 'movie.jpg', '#EXT-X-ENDLIST',
+  ].join('\n');
+  const result = stripAdGroups(playlist);
+  expect(result).not.toContain('/mov/AD/');
+  expect(result).toContain('#EXT-X-MEDIA-SEQUENCE:12');
+  expect(result).toContain('#EXT-X-KEY:METHOD=AES-128,URI="key"');
+  expect(result).toContain('movie.jpg');
+  expect(stripAdGroups(playlist.replace('/mov/AD/second.ts', 'regular.ts'))).toContain('regular.ts');
+});

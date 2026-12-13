@@ -466,7 +466,9 @@ export function PlayerShell({
     const triggerRestore = attachRestoreListeners(video, mediaUrl);
 
     if (playback === 'native') {
-      video.src = mediaUrl;
+      video.src = !isNativeMediaUrl(mediaUrl) && propsRef.current.adFilter && /^https?:\/\//i.test(mediaUrl)
+        ? `/api/proxy?filterAds=1&url=${encodeURIComponent(mediaUrl)}`
+        : mediaUrl;
       video.load();
       video.play().catch(() => {});
       return;
