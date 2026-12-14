@@ -1,4 +1,4 @@
-import { normalizeSite } from './site.mjs';
+import { normalizeSite, verifySite } from './site.mjs';
 
 const form = document.querySelector('form');
 const site = document.querySelector('#site');
@@ -27,12 +27,31 @@ function remember(sites) {
   } catch { /* The site can still be opened for this session. */ }
 }
 
-function openSite(input) {
-  const origin = normalizeSite(input);
-  remember([origin, ...saved.filter(value => value !== origin)].slice(0, 20));
-  const url = new URL(origin);
-  url.searchParams.set('client', 'app');
-  window.location.assign(url);
+let verifying = false;
+
+async function openSite(input) {
+  if (verifying) return;
+  const submit = form.querySelector('button[type=submit]');
+  error.textContent = '';
+  verifying = true;
+  submit.disabled = true;
+  submit.textContent = '正在验证站点…';
+  try {
+    const origin = normalizeSite(input);
+    await verifySite(origin);
+    remember([origin, ...saved.filter(value => value !== origin)].slice(0, 20));
+    const url = new URL(origin);
+    url.searchParams.set('client', 'app');
+    window.location.assign(url);
+  } catch (failure) {
+    error.textContent = failure instanceof TypeError || failure.name === 'TimeoutError'
+      ? '无法验证站点，请检查 HTTPS 网址和网络。'
+      : failure instanceof SyntaxError ? '站点验证响应无效。' : failure.message;
+  } finally {
+    verifying = false;
+    submit.disabled = false;
+    submit.textContent = '验证并继续';
+  }
 }
 
 function render() {
@@ -62,8 +81,5 @@ site.value = saved[0] ?? '';
 render();
 form.addEventListener('submit', event => {
   event.preventDefault();
-  try { openSite(site.value); }
-  catch (failure) {
-    error.textContent = failure instanceof TypeError ? '站点网址格式无效。' : failure.message;
-  }
+  void openSite(site.value);
 });

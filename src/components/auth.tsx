@@ -179,7 +179,7 @@ function LoginScreen({ setupRequired, onSuccess }: { setupRequired: boolean; onS
         </div>
         <h1 id="login-title" className="text-2xl font-semibold">{setupRequired ? '需要配置密码' : '欢迎回来'}</h1>
         {appSite && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
-          <span className="break-all">{appSite}</span>
+          <label className="min-w-0 flex-1">站点网址<input className={field + ' mt-1'} readOnly value={appSite} /></label>
           <button type="button" className="text-cyan-300" onClick={() => history.back()}>切换站点</button>
         </div>}
         {setupRequired ? <p className="mt-3 text-slate-300">请联系管理员配置 PASSWORD 环境变量。</p> :
