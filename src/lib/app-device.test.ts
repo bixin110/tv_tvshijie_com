@@ -4,7 +4,7 @@ import { appSiteSubject, issueAppToken, readAppToken, validateDeviceProof } from
 
 afterEach(() => vi.unstubAllEnvs());
 
-it('accepts a fresh proof and rejects a changed challenge or wrong key', () => {
+it('accepts a fresh proof and rejects a changed challenge or wrong key', async () => {
   vi.stubEnv('PASSWORD', 'unit-test-only');
   const subject = appSiteSubject('example.test');
   const challenge = issueAppToken('challenge', subject, 120);
@@ -16,8 +16,8 @@ it('accepts a fresh proof and rejects a changed challenge or wrong key', () => {
   expect(readAppToken(challenge, 'challenge')).toBe(subject);
   expect(readAppToken(challenge, 'pending')).toBeNull();
   expect(readAppToken(issueAppToken('challenge', subject, -1), 'challenge')).toBeNull();
-  expect(validateDeviceProof(der.toString('base64url'), signature, challenge)).toBe(
+  expect(await validateDeviceProof(der.toString('base64url'), signature, challenge)).toBe(
     crypto.createHash('sha256').update(der).digest('hex'),
   );
-  expect(validateDeviceProof(der.toString('base64url'), signature, challenge + 'x')).toBeNull();
+  expect(await validateDeviceProof(der.toString('base64url'), signature, challenge + 'x')).toBeNull();
 });

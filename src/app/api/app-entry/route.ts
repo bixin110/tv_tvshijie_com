@@ -4,13 +4,13 @@ import { appSiteSubject, APP_DEVICE_COOKIE, APP_PENDING_COOKIE, issueAppToken, r
 
 export const dynamic = 'force-dynamic';
 
-export function GET(req: NextRequest) {
+export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const host = req.headers.get('host') ?? url.host;
   const challenge = url.searchParams.get('challenge');
   const subject = readAppToken(challenge ?? undefined, 'challenge');
   const fingerprint = challenge && subject === appSiteSubject(host)
-    ? validateDeviceProof(url.searchParams.get('key') ?? '', url.searchParams.get('signature') ?? '', challenge)
+    ? await validateDeviceProof(url.searchParams.get('key') ?? '', url.searchParams.get('signature') ?? '', challenge)
     : null;
   const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
   if (!fingerprint) return new NextResponse('App 设备验证失败，请返回客户端重试。', { status: 403, headers });

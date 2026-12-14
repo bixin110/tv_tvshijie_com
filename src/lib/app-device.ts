@@ -27,13 +27,18 @@ export function appSiteSubject(host: string) {
   return crypto.createHash('sha256').update(host.toLowerCase()).digest('hex');
 }
 
-export function validateDeviceProof(publicKey: string, signature: string, message: string) {
+export async function validateDeviceProof(publicKey: string, signature: string, message: string) {
   if (!/^[A-Za-z0-9_-]{120,124}$/.test(publicKey) || !/^[A-Za-z0-9_-]{86}$/.test(signature)) return null;
   try {
     const der = Buffer.from(publicKey, 'base64url');
-    const key = crypto.createPublicKey({ key: der, format: 'der', type: 'spki' });
-    if (key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails?.namedCurve !== 'prime256v1') return null;
-    if (!crypto.verify('sha256', Buffer.from(message), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url'))) return null;
+    const key = await crypto.webcrypto.subtle.importKey('spki', Uint8Array.from(der), {
+      name: 'ECDSA', namedCurve: 'P-256',
+    }, false, ['verify']);
+    const verified = await crypto.webcrypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' }, key,
+      Uint8Array.from(Buffer.from(signature, 'base64url')), new TextEncoder().encode(message),
+    );
+    if (!verified) return null;
     return crypto.createHash('sha256').update(der).digest('hex');
   } catch { return null; }
 }
