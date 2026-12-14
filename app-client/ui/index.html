@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>良家影视</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.mjs"></script>
+</head>
+<body>
+  <main>
+    <img src="./logo.png" width="56" height="56" alt="">
+    <h1>良家影视</h1>
+    <p>填写你的站点网址，打开后在站点内登录。</p>
+    <form>
+      <label for="site">站点网址</label>
+      <input id="site" name="site" required autocomplete="url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://你的站点域名">
+      <button type="submit">保存并打开</button>
+      <p id="error" role="alert"></p>
+    </form>
+    <section aria-labelledby="saved-title" hidden>
+      <h2 id="saved-title">已绑定站点</h2>
+      <ul id="saved-sites"></ul>
+    </section>
+  </main>
+</body>
+</html>

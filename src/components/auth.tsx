@@ -127,6 +127,14 @@ function LoginScreen({ setupRequired, onSuccess }: { setupRequired: boolean; onS
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [appSite, setAppSite] = useState('');
+  const [canSavePassword, setCanSavePassword] = useState(false);
+  const [rememberPassword, setRememberPassword] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('client') === 'app') setAppSite(location.host);
+    setCanSavePassword(window.isSecureContext && 'PasswordCredential' in window &&
+      typeof navigator.credentials?.store === 'function');
+  }, []);
 
   function refresh() {
     setReady(false);
@@ -140,6 +148,15 @@ function LoginScreen({ setupRequired, onSuccess }: { setupRequired: boolean; onS
     setError('');
     try {
       await api.login(password, code);
+      if (rememberPassword && canSavePassword) {
+        try {
+          const PasswordCredential = (window as unknown as {
+            PasswordCredential: new (data: Record<'id' | 'password', string>) => Credential;
+          }).PasswordCredential;
+          void navigator.credentials.store(new PasswordCredential({ id: location.hostname, password }))
+            .catch(() => {});
+        } catch { /* Login remains valid when the platform declines password saving. */ }
+      }
       onSuccess();
     } catch (e) {
       const message = e instanceof Error ? e.message : '登录失败，请重试';
@@ -161,6 +178,10 @@ function LoginScreen({ setupRequired, onSuccess }: { setupRequired: boolean; onS
           <span className="text-xl font-bold tracking-wider">良家影视</span>
         </div>
         <h1 id="login-title" className="text-2xl font-semibold">{setupRequired ? '需要配置密码' : '欢迎回来'}</h1>
+        {appSite && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
+          <span className="break-all">{appSite}</span>
+          <button type="button" className="text-cyan-300" onClick={() => history.back()}>切换站点</button>
+        </div>}
         {setupRequired ? <p className="mt-3 text-slate-300">请联系管理员配置 PASSWORD 环境变量。</p> :
           <form className="mt-6 space-y-5" onSubmit={e => { e.preventDefault(); void submit(); }}>
             <label className="block text-sm">访问密码
@@ -185,6 +206,10 @@ function LoginScreen({ setupRequired, onSuccess }: { setupRequired: boolean; onS
                 </button>
               </div>
             </div>
+            {canSavePassword && <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={rememberPassword} onChange={e => setRememberPassword(e.target.checked)} />
+              保存密码到密码管理器
+            </label>}
             {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
             <button disabled={!ready || !password || code.length !== 4 || busy} className="h-12 w-full rounded-xl bg-cyan-400 font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-60">
               {busy ? '正在验证…' : '登录'}

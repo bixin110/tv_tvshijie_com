@@ -1,0 +1,13 @@
+{
+  "name": "tvshijie-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri",
+    "test": "node --test site.test.mjs",
+    "prepare:assets": "node prepare-assets.mjs && tauri icon ui/logo.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}
