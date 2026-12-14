@@ -14,3 +14,12 @@ h2 { font-size: 1rem; margin-top: 1.5rem; }
 ul { padding: 0; display: grid; gap: .5rem; }
 li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
 li button { background: #263348; color: #e6ecf7; text-align: left; overflow-wrap: anywhere; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: .65rem; }
+[hidden] { display: none !important; }
+.captcha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; }
+.captcha button { background: transparent; padding: 0; }
+.captcha img { display: block; border-radius: .5rem; }
+button:disabled { opacity: .55; cursor: default; }
+#status { margin: 0; }
+#status:empty { display: none; }
+#saved-sites { max-height: 10rem; overflow-y: auto; }

@@ -11,11 +11,21 @@
   <main>
     <img src="./logo.png" width="56" height="56" alt="">
     <h1>良家影视</h1>
-    <p>输入良家影视网址，验证通过后加载登录表单和验证码。</p>
+    <p>输入网址或选择已保存的站点。</p>
     <form>
       <label for="site">站点网址</label>
       <input id="site" name="site" required autocomplete="url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://你的站点域名">
-      <button type="submit">验证并继续</button>
+      <p id="status" role="status"></p>
+      <fieldset id="credentials" hidden>
+        <label for="password">访问密码</label>
+        <input id="password" type="password" autocomplete="current-password" maxlength="1024" required>
+        <label for="code">四位验证码</label>
+        <div class="captcha">
+          <input id="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required>
+          <button id="refresh" type="button" aria-label="刷新验证码"><img id="image" width="122" height="46" alt="验证码"></button>
+        </div>
+        <button id="login" type="submit">登录</button>
+      </fieldset>
       <p id="error" role="alert"></p>
     </form>
     <section aria-labelledby="saved-title" hidden>

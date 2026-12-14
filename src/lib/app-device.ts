@@ -8,7 +8,7 @@ function sign(payload: string) {
   return crypto.createHmac('sha256', getPassword()).update('tvshijie-device-v1:' + payload).digest();
 }
 
-export function issueAppToken(kind: 'challenge' | 'pending' | 'device', subject: string, seconds: number) {
+export function issueAppToken(kind: 'challenge' | 'pending' | 'device' | 'captcha' | 'handoff', subject: string, seconds: number) {
   const payload = [kind, subject, Date.now() + seconds * 1000, crypto.randomBytes(16).toString('hex')].join('.');
   return payload + '.' + sign(payload).toString('base64url');
 }

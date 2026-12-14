@@ -31,13 +31,13 @@ async function getDeviceKey(origin) {
   }
 }
 
-export async function deviceEntry(origin, challenge) {
+export async function deviceProof(origin, message) {
   const { publicKey, privateKey } = await getDeviceKey(origin);
-  const message = new TextEncoder().encode(challenge);
-  const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, message);
-  const url = new URL('/api/app-entry', origin);
-  url.searchParams.set('challenge', challenge);
-  url.searchParams.set('key', base64url(await crypto.subtle.exportKey('spki', publicKey)));
-  url.searchParams.set('signature', base64url(signature));
-  return url;
+  const signature = await crypto.subtle.sign(
+    { name: 'ECDSA', hash: 'SHA-256' }, privateKey, new TextEncoder().encode(message),
+  );
+  return {
+    key: base64url(await crypto.subtle.exportKey('spki', publicKey)),
+    signature: base64url(signature),
+  };
 }
