@@ -23,4 +23,8 @@ export async function verifySite(origin, request = fetch) {
     throw new Error('这个网址不是兼容的良家影视站点。');
   }
   if (data.loginConfigured !== true) throw new Error('该站点尚未配置访问密码。');
+  if (typeof data.challenge !== 'string' || data.challenge.length > 256) {
+    throw new Error('该站点尚未启用 App 设备验证。');
+  }
+  return data.challenge;
 }

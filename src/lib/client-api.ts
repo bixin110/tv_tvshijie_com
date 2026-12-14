@@ -108,11 +108,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   status: () => request<AuthStatusResponse>('/api/status'),
 
-  login: (password: string, code: string) =>
+  login: (...[password, code, app = false]: [string, string, boolean?]) =>
     request<{ success: boolean }>('/api/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password, code }),
+      body: JSON.stringify({ password, code, app }),
     }),
 
   logout: () => request<{ success: boolean }>('/api/auth', { method: 'DELETE' }),

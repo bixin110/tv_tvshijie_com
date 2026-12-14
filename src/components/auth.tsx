@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .fetchQuery({ queryKey: STATUS_QUERY_KEY, queryFn: () => api.status() })
       .then((s) => {
         if (cancelled) return;
-        setVerified(s.verified);
+        setVerified(s.verified && new URLSearchParams(location.search).get('appEnroll') !== '1');
         setSetupRequired(!s.passwordRequired);
         setVersion(s.version);
         setChecked(true);
@@ -94,6 +94,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [toast, queryClient]);
 
   const handleLoginSuccess = useCallback(async () => {
+    const url = new URL(location.href);
+    if (url.searchParams.has('appEnroll')) {
+      url.searchParams.delete('appEnroll');
+      history.replaceState(null, '', url);
+    }
     setVerified(true);
     setSetupRequired(false);
     setModalOpen(false);
@@ -128,10 +133,15 @@ function LoginScreen({ setupRequired, onSuccess }: { setupRequired: boolean; onS
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [appSite, setAppSite] = useState('');
+  const [appEnglish, setAppEnglish] = useState(false);
+  const t = (zh: string, en: string) => appEnglish ? en : zh;
   const [canSavePassword, setCanSavePassword] = useState(false);
   const [rememberPassword, setRememberPassword] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(location.search).get('client') === 'app') setAppSite(location.host);
+    if (new URLSearchParams(location.search).get('client') === 'app') {
+      setAppSite(location.origin);
+      setAppEnglish(!navigator.language.toLowerCase().startsWith('zh'));
+    }
     setCanSavePassword(window.isSecureContext && 'PasswordCredential' in window &&
       typeof navigator.credentials?.store === 'function');
   }, []);
@@ -147,7 +157,7 @@ function LoginScreen({ setupRequired, onSuccess }: { setupRequired: boolean; onS
     setBusy(true);
     setError('');
     try {
-      await api.login(password, code);
+      await api.login(password, code, Boolean(appSite));
       if (rememberPassword && canSavePassword) {
         try {
           const PasswordCredential = (window as unknown as {
@@ -175,30 +185,30 @@ function LoginScreen({ setupRequired, onSuccess }: { setupRequired: boolean; onS
         <div className="flex items-center gap-3 mb-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/liangjia.png" width="40" height="40" alt="" className="rounded-xl" />
-          <span className="text-xl font-bold tracking-wider">良家影视</span>
+          <span className="text-xl font-bold tracking-wider">{t('良家影视', 'TVShiJie')}</span>
         </div>
-        <h1 id="login-title" className="text-2xl font-semibold">{setupRequired ? '需要配置密码' : '欢迎回来'}</h1>
+        <h1 id="login-title" className="text-2xl font-semibold">{setupRequired ? t('需要配置密码', 'Password setup required') : t('欢迎回来', 'Welcome back')}</h1>
         {appSite && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
-          <label className="min-w-0 flex-1">站点网址<input className={field + ' mt-1'} readOnly value={appSite} /></label>
-          <button type="button" className="text-cyan-300" onClick={() => history.back()}>切换站点</button>
+          <label className="min-w-0 flex-1">{t('站点网址', 'Site URL')}<input className={field + ' mt-1'} readOnly value={appSite} /></label>
+          <button type="button" className="text-cyan-300" onClick={() => history.back()}>{t('切换站点', 'Switch site')}</button>
         </div>}
         {setupRequired ? <p className="mt-3 text-slate-300">请联系管理员配置 PASSWORD 环境变量。</p> :
           <form className="mt-6 space-y-5" onSubmit={e => { e.preventDefault(); void submit(); }}>
-            <label className="block text-sm">访问密码
+            <label className="block text-sm">{t('访问密码', 'Access password')}
               <span className="relative block mt-2">
                 <input required autoComplete="current-password" type={visible ? 'text' : 'password'} value={password}
-                  placeholder="请输入访问密码" className={field + ' pr-16'} onChange={e => setPassword(e.target.value)} />
-                <button type="button" className="absolute inset-y-0 right-0 px-4 text-cyan-300" onClick={() => setVisible(v => !v)}>{visible ? '隐藏' : '显示'}</button>
+                  placeholder={t('请输入访问密码', 'Enter your access password')} className={field + ' pr-16'} onChange={e => setPassword(e.target.value)} />
+                <button type="button" className="absolute inset-y-0 right-0 px-4 text-cyan-300" onClick={() => setVisible(v => !v)}>{visible ? t('隐藏', 'Hide') : t('显示', 'Show')}</button>
               </span>
             </label>
             <div>
               <div className="flex justify-between text-sm mb-2">
-                <label htmlFor="captcha">验证码</label>
-                <button type="button" className="text-cyan-300" disabled={busy} onClick={() => { setError(''); refresh(); }}>换一张</button>
+                <label htmlFor="captcha">{t('验证码', 'Verification code')}</label>
+                <button type="button" className="text-cyan-300" disabled={busy} onClick={() => { setError(''); refresh(); }}>{t('换一张', 'Refresh')}</button>
               </div>
               <div className="flex gap-3">
                 <input id="captcha" required autoComplete="off" inputMode="numeric" maxLength={4} value={code}
-                  onChange={e => setCode(e.target.value.replace(/\D/g,''))} className={field} placeholder="4 位数字" />
+                  onChange={e => setCode(e.target.value.replace(/\D/g,''))} className={field} placeholder={t('4 位数字', '4 digits')} />
                 <button type="button" aria-label="刷新验证码" className="rounded-xl overflow-hidden shrink-0 bg-sky-100" disabled={busy} onClick={refresh}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img key={image} width="122" height="46" src={'/api/captcha?v=' + image} alt="数字验证码"
@@ -208,11 +218,11 @@ function LoginScreen({ setupRequired, onSuccess }: { setupRequired: boolean; onS
             </div>
             {canSavePassword && <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={rememberPassword} onChange={e => setRememberPassword(e.target.checked)} />
-              保存密码到密码管理器
+              {t('保存密码到密码管理器', 'Save to password manager')}
             </label>}
             {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
             <button disabled={!ready || !password || code.length !== 4 || busy} className="h-12 w-full rounded-xl bg-cyan-400 font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-60">
-              {busy ? '正在验证…' : '登录'}
+              {busy ? t('正在验证…', 'Verifying…') : t('登录', 'Sign in')}
             </button>
           </form>}
       </section>

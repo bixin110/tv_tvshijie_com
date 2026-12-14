@@ -1,3 +1,4 @@
+import { APP_DEVICE_COOKIE, APP_PENDING_COOKIE, issueAppToken, readAppToken } from '@/lib/app-device';
 import { guardBrowserMutation } from '@/lib/api-guard';
 import { validCaptcha } from '@/lib/captcha';
 import { NextRequest, NextResponse } from 'next/server';
@@ -24,10 +25,15 @@ export async function POST(req: NextRequest) {
   }
 
   let password = '';
+  let appDevice: string | null = null;
   try {
-    const body = (await req.json()) as { password?: string; code?: string };
+    const body = (await req.json()) as { password?: string; code?: string; app?: boolean };
     if (!validCaptcha(req.cookies.get('ltv_challenge')?.value, body.code)) {
       return NextResponse.json({ error: '验证码错误或已过期，请重新输入' }, { status: 400 });
+    }
+    if (body.app === true) {
+      appDevice = readAppToken(req.cookies.get(APP_PENDING_COOKIE)?.value, 'pending');
+      if (!appDevice) return NextResponse.json({ error: 'App 验证已过期，请返回并重新打开站点。' }, { status: 403 });
     }
     password = String(body.password ?? '');
   } catch {
@@ -50,6 +56,13 @@ export async function POST(req: NextRequest) {
     : process.env.COOKIE_SECURE === 'false'
       ? false
       : (req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ?? 'http') === 'https';
+  if (appDevice) {
+    const maxAge = 90 * 24 * 60 * 60;
+    res.cookies.set(APP_DEVICE_COOKIE, issueAppToken('device', appDevice, maxAge), {
+      httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge,
+    });
+    res.cookies.delete(APP_PENDING_COOKIE);
+  }
   res.cookies.delete('ltv_challenge');
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
