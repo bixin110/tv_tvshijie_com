@@ -3,6 +3,7 @@ import { isAdultMedia } from '@/lib/adult-filter';
 
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client-api';
 import { useAppStore } from '@/lib/store';
@@ -96,14 +97,19 @@ export default function VideoShelf({ title = '', related }: {
       return;
     }
     const { source } = related;
-    const params = new URLSearchParams({ source: source.key, sourceUrl: source.url, id, title: name });
+    const params = new URLSearchParams({ source: source.key, sourceUrl: source.url, sourceName: source.name, id, title: name });
     if (source.detail) params.set('detail', source.detail);
     router.push('/watch?' + params);
   };
   return (
     <section ref={ref} className={similar ? 'mt-5 min-w-0 lg:flex lg:flex-col lg:grow lg:min-h-[220px] lg:[contain:size]' : 'mt-5 min-w-0'} aria-label={similar ? '相似视频' : '推荐视频'}>
-      <h2 className="text-base font-semibold mb-3">{similar ? '相似视频' : '推荐视频'}
-      </h2>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">{similar ? '相似视频' : '推荐视频'}</h2>
+        {related && <Link className="ml-auto shrink-0 inline-flex min-h-10 items-center text-sm text-accent" href={{
+          pathname: '/',
+          query: { channel: '按片源', catalogSource: related.source.key, catalogTypeId: related.typeId },
+        }}>更多</Link>}
+      </div>
       {query.isError ? <button className="text-sm text-muted" onClick={() => void query.refetch()}>推荐加载失败，点击重试</button> :
         !items.length && !query.isLoading && !extra.isFetching ? <p className="text-sm text-muted">暂无推荐</p> :
         <div className={similar ? 'grid gap-2.5 lg:flex-1 lg:min-h-0 lg:auto-rows-fr sidebar-posters grid-cols-3 lg:[grid-template-columns:var(--shelf-columns)]' : 'grid gap-2.5'} style={{ [similar ? '--shelf-columns' : 'gridTemplateColumns']: 'repeat(' + (query.isLoading ? cols : fitted) + ', minmax(0,1fr))' }}>

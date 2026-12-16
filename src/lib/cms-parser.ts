@@ -76,8 +76,9 @@ export function extractEpisodesFromPlayUrl(playUrl: string): string[] {
       group
         .split('#')
         .map((ep) => {
-          const parts = ep.split('$');
-          return parts.length > 1 ? parts[1] : '';
+          const entry = ep.trim();
+          if (/^https?:\/\//.test(entry)) return entry;
+          return entry.split('$')[1]?.trim() ?? '';
         })
         .filter((url) => url.startsWith('http://') || url.startsWith('https://'))
     )

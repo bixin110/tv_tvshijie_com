@@ -1039,7 +1039,10 @@ export function PlayerShell({
       clearControlHide();
       if (art.playing && !art.setting.show) art.controls.show = false;
     };
+    const syncEpisodeBadge = (show: boolean) => player.classList.toggle('episode-controls-visible', show);
+    syncEpisodeBadge(art.controls.show);
     art.on('control', (show: boolean) => {
+      syncEpisodeBadge(show);
       if (show) scheduleControlHide();
       else clearControlHide();
     });
@@ -1222,7 +1225,7 @@ export function PlayerShell({
     if (firstUrlRef.current) { firstUrlRef.current = false; return; }
     loadEpisode(url);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url]);
+  }, [url, episodeKey]);
 
   // —— 广告过滤开关变化：重建 HLS loader（无需重建整个播放器） ——
   const firstAdFilterRef = useRef(true);

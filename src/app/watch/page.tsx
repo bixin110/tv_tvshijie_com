@@ -120,6 +120,7 @@ function WatchContent() {
   const source = resolveSource(store, sourceKey, {
     url: searchParams.get('sourceUrl') || undefined,
     detail: searchParams.get('detail') || undefined,
+    name: searchParams.get('sourceName') || undefined,
   });
 
   // 详情查询：无 id（纯直连链接分享）时跳过
@@ -152,7 +153,7 @@ function WatchContent() {
     adjacentRequest.current = controller;
     setLoadingAdjacent(true);
     try {
-      let previous: { vodId: string; title: string } | undefined;
+      let previous: { vodId: string; name: string } | undefined;
       let found = false;
       const seen = new Set<string>();
       for (let page = 1; page <= 20; page++) {
@@ -164,18 +165,26 @@ function WatchContent() {
         });
         if (!response.ok) throw new Error();
         const data = await response.json() as {
-          rows: { vodId: string; title: string; catalogTypeId?: string }[];
+          rows: { vodId: string; name: string; typeName?: string; catalogTypeId?: string }[];
           more: boolean;
         };
         for (const row of data.rows) {
-          if (row.catalogTypeId !== typeId || !row.vodId || seen.has(row.vodId)) continue;
+          const categoryName = detailQuery.data?.videoInfo.typeName?.trim();
+          const sameCategory = row.catalogTypeId ? row.catalogTypeId === typeId :
+            Boolean(categoryName && row.typeName?.trim() === categoryName);
+          if (!sameCategory || !row.vodId || !row.name || seen.has(row.vodId)) continue;
           seen.add(row.vodId);
           const current = row.vodId === vodId;
           const target = direction === -1 ? (current ? previous : undefined) : (found ? row : undefined);
           if (target) {
             const params = new URLSearchParams(searchParams.toString());
             params.set('id', target.vodId);
-            params.set('title', target.title);
+            params.set('title', target.name);
+            params.set('source', source.key);
+            params.set('sourceUrl', source.url);
+            params.set('sourceName', source.name);
+            if (source.detail) params.set('detail', source.detail);
+            else params.delete('detail');
             params.delete('url');
             params.delete('index');
             params.delete('position');
@@ -259,12 +268,13 @@ function WatchContent() {
   const goEpisode = useCallback(
     (index: number) => {
       const sp = new URLSearchParams(searchParams.toString());
+      if (!episodes[index]) return;
       sp.set('index', String(index));
-      sp.set('url', episodes[index] || directUrl);
+      sp.set('url', episodes[index]);
       sp.delete('position');
-      router.replace(`/watch?${sp.toString()}`, { scroll: false });
+      window.history.replaceState(null, '', `/watch?${sp.toString()}`);
     },
-    [router, searchParams, episodes, directUrl]
+    [searchParams, episodes]
   );
 
   // 进度恢复优先级：URL position 参数 > IndexedDB 记录

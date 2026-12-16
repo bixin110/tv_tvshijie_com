@@ -374,7 +374,7 @@ export const useAppStore = create<AppState>()(
       recommendSourceTouched: false,
       doubanCategories: defaultCategories(),
       autoplayNext: true,
-      adjacentTitles: false,
+      adjacentTitles: true,
       // 音量放大默认关闭：开启后对所有音量档位整体抬高约 1.8 倍，交给用户显式选择
       volumeBoost: false,
       // 细进度条默认开启：这是多年既有行为，新增的只是「可以关掉」的入口
