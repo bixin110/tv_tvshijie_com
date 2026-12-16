@@ -588,6 +588,12 @@ function PlaybackPanel() {
           onChange={(v) => store.updateSettings({ autoplayNext: v })}
         />
         <ToggleRow
+          label="上一部 / 下一部"
+          description="单集点播可手动切换到同片源、同分类的相邻影片"
+          checked={store.adjacentTitles}
+          onChange={(v) => store.updateSettings({ adjacentTitles: v })}
+        />
+        <ToggleRow
           label="自动跳过片段"
           description="命中片头/中段标记时跳到片段末尾，命中片尾标记时结束本集（是否连播下一集由「自动连播」决定）；关闭后三类都只显示跳过按钮（标记在播放页「跳过标记」中设置）"
           checked={store.autoSkipSegments}

@@ -30,6 +30,7 @@ export interface AppSettings {
    */
   doubanCategories: DoubanCategory[];
   autoplayNext: boolean;
+  adjacentTitles: boolean;
   /**
    * 音量放大（Web Audio 增益链，约 1.8 倍）：默认关闭。
    * 增益与 video.volume 相乘，对所有音量档位生效，会整体抬高响度，
@@ -373,6 +374,7 @@ export const useAppStore = create<AppState>()(
       recommendSourceTouched: false,
       doubanCategories: defaultCategories(),
       autoplayNext: true,
+      adjacentTitles: false,
       // 音量放大默认关闭：开启后对所有音量档位整体抬高约 1.8 倍，交给用户显式选择
       volumeBoost: false,
       // 细进度条默认开启：这是多年既有行为，新增的只是「可以关掉」的入口
@@ -988,6 +990,7 @@ export const useAppStore = create<AppState>()(
         recommendSourceTouched: s.recommendSourceTouched,
         doubanCategories: s.doubanCategories,
         autoplayNext: s.autoplayNext,
+        adjacentTitles: s.adjacentTitles,
         volumeBoost: s.volumeBoost,
         miniProgressBar: s.miniProgressBar,
         skipMarks: s.skipMarks,

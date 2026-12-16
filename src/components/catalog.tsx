@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useRef } from 'react';
 import { useAppStore } from '@/lib/store';
 import { useSearchParams } from 'next/navigation';
 import { Picker } from './picker';
@@ -115,6 +116,21 @@ function Results({ source, filter, onPick }: {
     updateCatalogUrl(params => params.set('catalogBatches', String(batches + 1)));
     if (found.length <= displayLimit && query.hasNextPage) void query.fetchNextPage();
   };
+  const loadTarget = useRef<HTMLDivElement>(null);
+  const autoLoad = useRef(loadMore);
+  autoLoad.current = loadMore;
+  const canAutoLoad = Boolean(selectedType && found.length && !query.isFetching && !query.isError &&
+    (found.length > displayLimit || query.hasNextPage));
+  useEffect(() => {
+    if (!canAutoLoad || !loadTarget.current || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      autoLoad.current();
+    }, { rootMargin: '0px 0px 240px' });
+    observer.observe(loadTarget.current);
+    return () => observer.disconnect();
+  }, [canAutoLoad, batches, selectedType]);
   return <>
     <div className="grid grid-cols-2 gap-2 my-3 text-sm sm:grid-cols-4">
       {types.length > 0 && (
@@ -143,7 +159,7 @@ function Results({ source, filter, onPick }: {
       {found.slice(0, displayLimit).map(item => <DoubanCard key={item.vodId} item={{ title: item.name, cover: item.pic || '' }}
         onClick={() => onPick({ ...item, sourceName: source.name, sourceKey: source.key, isAdult: source.isAdult })} />)}
     </div>
-    <div className="text-center py-5 text-sm">
+    <div ref={loadTarget} className="text-center py-5 text-sm">
       {query.isError ? <button onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}>片源暂不可用，点击重试或切换片源</button>
         : (found.length > displayLimit || query.hasNextPage) ? <button className="btn-ghost" disabled={query.isFetching} onClick={loadMore}>{query.isFetching ? '加载中…' : '加载更多影片'}</button>
         : !query.isLoading && !found.length && '暂无匹配影片，请重置筛选或更换片源。'}

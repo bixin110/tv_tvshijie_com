@@ -133,6 +133,72 @@ function WatchContent() {
   const adultBlocked = store.yellowFilter && Boolean(source?.isAdult ||
     isAdultMedia({ title: titleParam }) || (detailQuery.data && isAdultMedia(detailQuery.data.videoInfo)));
   const episodes = useMemo(() => detailQuery.data?.episodes ?? [], [detailQuery.data]);
+  const typeId = detailQuery.data?.videoInfo.catalogTypeId;
+  const adjacentEnabled = Boolean(store.adjacentTitles && source && verified && !adultBlocked &&
+    episodes.length === 1 && typeId && /^[1-9]\d{0,7}$/.test(typeId));
+  const adjacentRequest = useRef<AbortController | null>(null);
+  const [loadingAdjacent, setLoadingAdjacent] = useState(false);
+  useEffect(() => {
+    setLoadingAdjacent(false);
+    return () => {
+      adjacentRequest.current?.abort();
+      adjacentRequest.current = null;
+    };
+  }, [vodId, source?.url, adjacentEnabled, typeId, store.yellowFilter]);
+
+  async function goAdjacent(direction: -1 | 1) {
+    if (!adjacentEnabled || !source || adjacentRequest.current) return;
+    const controller = new AbortController();
+    adjacentRequest.current = controller;
+    setLoadingAdjacent(true);
+    try {
+      let previous: { vodId: string; title: string } | undefined;
+      let found = false;
+      const seen = new Set<string>();
+      for (let page = 1; page <= 20; page++) {
+        const response = await fetch('/api/catalog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({ url: source.url, page, typeId, filter: store.yellowFilter }),
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json() as {
+          rows: { vodId: string; title: string; catalogTypeId?: string }[];
+          more: boolean;
+        };
+        for (const row of data.rows) {
+          if (row.catalogTypeId !== typeId || !row.vodId || seen.has(row.vodId)) continue;
+          seen.add(row.vodId);
+          const current = row.vodId === vodId;
+          const target = direction === -1 ? (current ? previous : undefined) : (found ? row : undefined);
+          if (target) {
+            const params = new URLSearchParams(searchParams.toString());
+            params.set('id', target.vodId);
+            params.set('title', target.title);
+            params.delete('url');
+            params.delete('index');
+            params.delete('position');
+            if (!controller.signal.aborted) router.replace(`/watch?${params}`, { scroll: false });
+            return;
+          }
+          if (current && direction === -1) break;
+          found ||= current;
+          previous = row;
+        }
+        if (!data.more || (direction === -1 && seen.has(vodId))) break;
+      }
+      if (!controller.signal.aborted) toast('在已检查的同分类片库中没有找到相邻影片');
+    } catch {
+      if (!controller.signal.aborted) toast('片库加载失败，请重试');
+    } finally {
+      if (adjacentRequest.current === controller) {
+        adjacentRequest.current = null;
+        setLoadingAdjacent(false);
+      }
+    }
+  }
+
   const videoTitle = titleParam || detailQuery.data?.videoInfo?.title || '未知视频';
 
   // 当前播放地址：优先取剧集列表中的当前集，其次直连 URL 参数
@@ -457,20 +523,30 @@ function WatchContent() {
             )}
             {/* 操作栏 */}
             <div className="flex flex-wrap items-center gap-2 mt-3 max-sm:[&>button]:min-h-11">
-              <button
-                className="btn-ghost btn-sm"
-                disabled={currentIndex <= 0}
-                onClick={() => goEpisode(currentIndex - 1)}
-              >
-                上一集
-              </button>
-              <button
-                className="btn-ghost btn-sm"
-                disabled={episodes.length === 0 || currentIndex >= episodes.length - 1}
-                onClick={() => goEpisode(currentIndex + 1)}
-              >
-                下一集
-              </button>
+              {adjacentEnabled ? (
+                <>
+                  <button className="btn-ghost btn-sm" disabled={loadingAdjacent} onClick={() => void goAdjacent(-1)}>上一部</button>
+                  <button className="btn-ghost btn-sm" disabled={loadingAdjacent} onClick={() => void goAdjacent(1)}>下一部</button>
+                  {loadingAdjacent && <span role="status" className="text-sm text-muted">正在查找相邻影片…</span>}
+                </>
+              ) : (
+                <>
+                  <button
+                    className="btn-ghost btn-sm"
+                    disabled={currentIndex <= 0}
+                    onClick={() => goEpisode(currentIndex - 1)}
+                  >
+                    上一集
+                  </button>
+                  <button
+                    className="btn-ghost btn-sm"
+                    disabled={episodes.length === 0 || currentIndex >= episodes.length - 1}
+                    onClick={() => goEpisode(currentIndex + 1)}
+                  >
+                    下一集
+                  </button>
+                </>
+              )}
               <button
                 className={cn('btn-ghost btn-sm', skipPanelOpen && 'bg-chip text-content')}
                 aria-expanded={skipPanelOpen}
@@ -517,7 +593,7 @@ function WatchContent() {
                 };
               }}
             />
-            <div className="order-3 lg:order-none"><VideoShelf title={videoTitle} series={episodes.length > 1} /></div>
+            <div className="order-3 lg:order-none"><VideoShelf title={videoTitle} /></div>
           </div>
 
           {/* 剧集侧栏 */}
@@ -563,7 +639,7 @@ function WatchContent() {
             <p className="hidden md:block text-[10px] text-faint mt-3 leading-relaxed">
               快捷键：空格 播放/暂停 · ←/→ 快退/快进 5s · ↑/↓ 音量 · F 全屏 · Alt+←/→ 切换集数
             </p>
-            {!detailQuery.isLoading && <VideoShelf similar title={videoTitle} kind={detailQuery.data?.videoInfo?.typeName} series={episodes.length > 1} />}
+            {source && typeId && !adultBlocked && <VideoShelf title={videoTitle} related={{ source, typeId, vodId }} />}
           </aside>
         </div>
       </main>

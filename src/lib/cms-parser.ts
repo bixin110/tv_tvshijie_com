@@ -111,6 +111,7 @@ export function parseDetail(
     episodes,
     videoInfo: {
       title: str(vod.vod_name),
+      catalogTypeId: vod.type_id == null ? undefined : String(vod.type_id),
       isAdult: adultVod(vod),
       cover: str(vod.vod_pic),
       desc: str(vod.vod_content),
